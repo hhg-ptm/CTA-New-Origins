@@ -1,0 +1,69 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+[StartupProfiler] engine_ready                                 0.00 ms (delta     0.00 ms)
+PASS: EdgeGrid cerrado clasifica la celda central como interior
+PASS: El exterior conectado al borde conserva room_id exterior
+PASS: Abrir la puerta no solicita reconstruir RoomGrid
+PASS: Una puerta abierta mantiene la clasificación estructural de habitación
+PASS: Mutación: quitar la arista de puerta conecta la habitación con el exterior
+[StartupProfiler] test_world_ready_start                      12.21 ms (delta    12.21 ms)
+[StartupProfiler] tileset_created                             69.82 ms (delta    57.62 ms)
+[StartupProfiler] floor_0_setup_start                         76.76 ms (delta     6.94 ms)
+[StartupProfiler] floor0_setup                                80.85 ms (delta     4.09 ms)
+[StartupProfiler] floor_1_setup_start                         83.20 ms (delta     2.35 ms)
+[StartupProfiler] floor1_setup                                84.97 ms (delta     1.77 ms)
+[StartupProfiler] floor_0_setup_done                         153.38 ms (delta    68.41 ms)
+[StartupProfiler] floor_1_setup_done                         156.09 ms (delta     2.72 ms)
+[StartupProfiler] test_world_ready_done                      178.11 ms (delta    22.02 ms)
+[StartupProfiler] room_grid_floor_0_start                    180.41 ms (delta     2.29 ms)
+[StartupProfiler] room_grid_floor_0_ready                    197.52 ms (delta    17.11 ms)
+[StartupProfiler] room_grid_floor_1_start                    200.00 ms (delta     2.48 ms)
+[StartupProfiler] room_grid_floor_1_ready                    202.15 ms (delta     2.15 ms)
+[StartupProfiler] wall_texture_cache_hit                     206.64 ms (delta     4.49 ms)
+[StartupProfiler] wall_texture_cache_hit                     209.69 ms (delta     3.05 ms)
+[StartupProfiler] wall_texture_cache_hit                     213.14 ms (delta     3.44 ms)
+[StartupProfiler] wall_texture_cache_hit                     216.16 ms (delta     3.02 ms)
+[StartupProfiler] wall_texture_cache_hit                     218.88 ms (delta     2.72 ms)
+PASS: TestWorld conecta RoomGrid a las dos plantas
+PASS: RoomGrid reconoce el interior de la casa real
+PASS: RoomGrid reconoce el exterior de la plaza
+[StartupProfiler] room_grid_floor_0_start                    463.79 ms (delta   244.91 ms)
+[StartupProfiler] room_grid_floor_0_ready                    486.27 ms (delta    22.48 ms)
+[StartupProfiler] room_grid_floor_1_start                    489.20 ms (delta     2.93 ms)
+[StartupProfiler] room_grid_floor_1_ready                    491.30 ms (delta     2.10 ms)
+[StartupProfiler] room_grid_floor_0_start                    542.38 ms (delta    51.08 ms)
+[StartupProfiler] room_grid_floor_0_ready                    569.49 ms (delta    27.11 ms)
+[StartupProfiler] room_grid_floor_1_start                    572.26 ms (delta     2.77 ms)
+[StartupProfiler] room_grid_floor_1_ready                    575.32 ms (delta     3.07 ms)
+PASS: La señal física de entrada desvanece el tejado en planta baja sin subir antes
+PASS: La señal física de salida restaura el tejado en planta baja
+PASS: Reentrar físicamente en planta baja vuelve a desvanecer el tejado
+[StartupProfiler] floor_0_setup_done                        1354.26 ms (delta   778.93 ms)
+[StartupProfiler] floor_1_setup_done                        1356.07 ms (delta     1.82 ms)
+[StartupProfiler] floor_0_setup_done                        1682.30 ms (delta   326.22 ms)
+[StartupProfiler] floor_1_setup_done                        1686.14 ms (delta     3.84 ms)
+PASS: El tejado vuelve a desvanecerse al bajar si el jugador sigue dentro
+PASS: La zona recupera el tejado si otro sistema restablece su alfa
+PASS: La celda exterior junto a la puerta sigue clasificada como exterior
+PASS: Entrar desde la celda exterior y cruzar el umbral desvanece el tejado
+PASS: Salir de la zona después de entrar por el umbral restaura el tejado
+PASS: Entrar en una habitación de planta baja desvanece el tejado superior
+PASS: Salir de la habitación restaura la opacidad del tejado (alpha=1.000)
+PASS: El contenido de la planta superior queda oculto en planta baja
+PASS: El tejado superior permanece visible para poder fundirse al entrar
+[StartupProfiler] floor_0_setup_done                        4008.31 ms (delta  2322.17 ms)
+[StartupProfiler] floor_1_setup_done                        4010.16 ms (delta     1.85 ms)
+PASS: El contenido de la planta superior se muestra al subir
+PASS: Entrar en la planta superior también oculta el tejado
+PASS: La zona de planta baja no revierte el tejado mientras el jugador está arriba
+PASS: Salir por una ventana no restaura el tejado mientras el centro siga dentro
+PASS: Cruzar al exterior por la ventana restaura el tejado
+PASS: Volver a entrar desde la ventana desvanece el tejado
+PASS: El tejado queda visible al salir de nuevo por la ventana
+PASS: La señal física de reentrada por ventana desvanece el tejado
+PASS: La señal física de salida por ventana restaura el tejado
+PASS: Una segunda reentrada física por ventana vuelve a desvanecer el tejado
+[StartupProfiler] floor_0_setup_done                        6765.19 ms (delta  2755.04 ms)
+[StartupProfiler] floor_1_setup_done                        6786.36 ms (delta    21.16 ms)
+PASS: WallsN/W reciben el shader cutaway en modo aristas
+PASS: Cada sprite de arista comparte el cutaway de los muros legacy
+[TESTS K1.4] 32 passed, 0 failed

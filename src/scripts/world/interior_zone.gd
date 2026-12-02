@@ -73,7 +73,13 @@ func _fade_roof(target_alpha: float) -> void:
 	if roof_target == null:
 		return
 	if is_equal_approx(_target_alpha, target_alpha):
-		return
+		# FloorLevel.set_active_floor() can restore the roof's modulate color while
+		# this zone still owns the same target. Keep a running tween, but recover if
+		# another system changed the alpha after our previous tween had completed.
+		if _tween != null and _tween.is_running():
+			return
+		if is_equal_approx(roof_target.modulate.a, target_alpha):
+			return
 	_target_alpha = target_alpha
 	if _tween != null and _tween.is_valid():
 		_tween.kill()

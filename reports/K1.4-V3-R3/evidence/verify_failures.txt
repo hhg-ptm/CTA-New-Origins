@@ -1,0 +1,8 @@
+## phase14_test_runner (exit 1)
+[TESTS P14] 4 passed, 5 failed
+ERROR: Failed to open log file for writing: user://logs/godot.log
+ERROR: [SaveManager] No se pudo abrir user://saves/test_slot.save para escritura.
+## phaseK1_3e_test_runner (exit 1)
+[TESTS K1.3e] 1 passed, 1 failed
+ERROR: Failed to open log file for writing: user://logs/godot.log
+ERROR: FAIL: La prueba crea un chunk temporal fuera del repo

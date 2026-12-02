@@ -1,0 +1,27 @@
+PASS test_runner
+PASS phase8_test_runner
+PASS phase9_test_runner
+PASS phase10_test_runner
+PASS phase11_test_runner
+PASS phase12_test_runner
+PASS phase13_test_runner
+FAIL phase14_test_runner exit=1
+PASS phase15_test_runner
+PASS phaseA_test_runner
+PASS phaseB_test_runner
+PASS phaseC_test_runner
+PASS phaseD_test_runner
+PASS phaseF_test_runner
+PASS phaseG_test_runner
+PASS phaseH_test_runner
+PASS phaseI_test_runner
+PASS phaseJ_test_runner
+PASS phaseK1_3a_test_runner
+PASS phaseK1_3a_bis_test_runner
+PASS phaseK1_3a_ter_test_runner
+PASS phaseK1_3b_test_runner
+PASS phaseK1_3c_test_runner
+FAIL phaseK1_3e_test_runner exit=1
+PASS phaseK1_4_test_runner
+PASS T0_keys_test_runner
+PASS smoke-menu-300

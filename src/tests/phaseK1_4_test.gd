@@ -63,6 +63,46 @@ func _test_world_integration() -> void:
 	var roof: TileMapLayer = floor_one.roof_layer
 	player.current_floor = 0
 	var ground_zone: InteriorZone = floor_zero.get_node("HouseGroundZone") as InteriorZone
+	var upper_zone: InteriorZone = floor_one.get_node("HouseUpperZone") as InteriorZone
+	var manager: FloorManager = world.get_node("FloorManager") as FloorManager
+	# Exercise the real Area2D overlap signals before the direct state-transition
+	# checks below, so the suite covers the live physics path as well.
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(9, 0)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(house_inside))
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+	_check(roof.modulate.a < 0.05, "La señal física de entrada desvanece el tejado en planta baja sin subir antes")
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(9, 0)))
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+	_check(roof.modulate.a > 0.95, "La señal física de salida restaura el tejado en planta baja")
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(house_inside))
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+	_check(roof.modulate.a < 0.05, "Reentrar físicamente en planta baja vuelve a desvanecer el tejado")
+	manager.switch_player_to_floor(1, player.global_position)
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(upper_zone.fade_duration + 0.1).timeout
+	manager.switch_player_to_floor(0, player.global_position)
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+	_check(roof.modulate.a < 0.05, "El tejado vuelve a desvanecerse al bajar si el jugador sigue dentro")
+	roof.modulate = Color.WHITE # Simula FloorLevel.set_active_floor() restaurando el alfa.
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+	_check(roof.modulate.a < 0.05, "La zona recupera el tejado si otro sistema restablece su alfa")
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(9, 0)))
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+
 	var doorway_exterior := Vector2i(3, 0)
 	_check(not floor_zero.room_grid.is_interior_world_cell(doorway_exterior), "La celda exterior junto a la puerta sigue clasificada como exterior")
 	ground_zone.monitoring = false
@@ -90,10 +130,8 @@ func _test_world_integration() -> void:
 	await get_tree().create_timer(0.3).timeout
 	_check(roof.modulate.a > 0.95, "Salir de la habitación restaura la opacidad del tejado (alpha=%.3f)" % roof.modulate.a)
 
-	var manager: FloorManager = world.get_node("FloorManager") as FloorManager
 	_check(not floor_one.ground_layer.visible and not floor_one.y_sort_root.visible, "El contenido de la planta superior queda oculto en planta baja")
 	_check(floor_one.roof_layer.visible, "El tejado superior permanece visible para poder fundirse al entrar")
-	var upper_zone: InteriorZone = floor_one.get_node("HouseUpperZone") as InteriorZone
 	upper_zone.monitoring = false
 	manager.switch_player_to_floor(1, player.global_position)
 	_check(floor_one.ground_layer.visible and floor_one.y_sort_root.visible, "El contenido de la planta superior se muestra al subir")
@@ -119,6 +157,30 @@ func _test_world_integration() -> void:
 	await get_tree().create_timer(upper_zone.fade_duration + 0.1).timeout
 	_check(roof.modulate.a > 0.95, "El tejado queda visible al salir de nuevo por la ventana")
 	upper_zone.monitoring = true
+	# Repeat the window return with actual physics signals, so the visual failure
+	# reported by the player cannot pass solely through manually invoked callbacks.
+	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(9, 0)))
+	for _frame in range(3):
+		await get_tree().physics_frame
+	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(house_inside))
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(upper_zone.fade_duration + 0.1).timeout
+	_check(roof.modulate.a < 0.05, "La señal física de reentrada por ventana desvanece el tejado")
+	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(9, 0)))
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(upper_zone.fade_duration + 0.1).timeout
+	_check(roof.modulate.a > 0.95, "La señal física de salida por ventana restaura el tejado")
+	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(house_inside))
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(upper_zone.fade_duration + 0.1).timeout
+	_check(roof.modulate.a < 0.05, "Una segunda reentrada física por ventana vuelve a desvanecer el tejado")
+	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(9, 0)))
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(upper_zone.fade_duration + 0.1).timeout
 	manager.switch_player_to_floor(0, player.global_position)
 
 	world.call("set_edge_walls_enabled", true)
