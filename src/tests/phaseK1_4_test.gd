@@ -65,6 +65,29 @@ func _test_world_integration() -> void:
 	var ground_zone: InteriorZone = floor_zero.get_node("HouseGroundZone") as InteriorZone
 	var upper_zone: InteriorZone = floor_one.get_node("HouseUpperZone") as InteriorZone
 	var manager: FloorManager = world.get_node("FloorManager") as FloorManager
+	# Floor changes reset TileMapLayer.modulate. The manager must reconcile the
+	# interior state even if the original Area2D enter signal was missed.
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(house_inside))
+	ground_zone._tracked_player = null
+	ground_zone.monitoring = false
+	roof.modulate = Color.WHITE
+	manager.switch_player_to_floor(1, player.global_position)
+	manager.switch_player_to_floor(0, player.global_position)
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+	_check(roof.modulate.a < 0.05, "Cambiar de planta resincroniza el tejado si se perdió la señal de entrada")
+	ground_zone.monitoring = true
+	# Simulate a missed re-entry signal while the player remains physically inside
+	# the Area2D; the overlap reconciliation should reacquire the player.
+	ground_zone._tracked_player = null
+	roof.modulate = Color.WHITE
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+	_check(roof.modulate.a < 0.05, "La zona recupera al jugador si ya solapa pero falta body_entered")
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(9, 0)))
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
 	# Exercise the real Area2D overlap signals before the direct state-transition
 	# checks below, so the suite covers the live physics path as well.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(9, 0)))

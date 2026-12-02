@@ -2,7 +2,7 @@
 
 ## Tarea actual
 
-K1.4-V3-R3: el usuario reportó que la entrada de planta baja no desvanece el tejado hasta haber subido una vez y que volver a entrar por la ventana superior no lo desvanece. `_fade_roof` ahora detecta si otra zona restableció el alfa mientras el destino cacheado sigue siendo el mismo. Las pruebas nuevas usan solapamientos físicos y entrada/salida reales del `Area2D`; también prueban un reset externo del alfa. K1.4 **32/0**; mutación que omite la recuperación externa **31/1**, falla la aserción prevista. Ver `reports/K1.4-V3-R3/REPORT.md`. Verificación general equivalente: **24/26 runners**, fallan P14 y K1.3e por escrituras en `user://`; smoke de menú de 300 fotogramas pasa. La validación visual V3 sigue pendiente. PR #4 ya está fusionada en `main`; R3 requiere una rama y PR nuevas. No iniciar K1.5.
+K1.4-V3-R4: el usuario volvió a probar R3 y confirmó que el tejado solo se desvanece después de cambiar de planta; al salir por la ventana se restaura, pero no se desvanece al reentrar. Cutaway y alternancia de modo sí funcionan. R4 resincroniza `InteriorZone` desde `FloorManager` tras un cambio de planta y recupera solapamientos activos aunque falte `body_entered`. Suite K1.4 **34/0**; mutación que quita la resincronización del manager **33/1**, falla la aserción esperada. Ver `reports/K1.4-V3-R4/REPORT.md`. R4 ya está en la PR #5; V3 sigue pendiente de nueva validación antes de K1.5.
 
 ## Hecho y evidencia
 
@@ -16,6 +16,7 @@ K1.4-V3-R3: el usuario reportó que la entrada de planta baja no desvanece el te
 - K1.4: RoomGrid propaga regiones a partir de aristas estructurales; abrir/cerrar puertas no fuerza recomputación. Tejado de casa/bar con zona interior validada por RoomGrid; cutaway aplicado a las piezas individuales WallsN/W; el nodo de tejado se separa de la visibilidad de interiores de planta superior. Suite específica **15/0**; ver `reports/K1.4/evidence/k14_test.txt`.
 - K1.4-V3-R2: el primer solapamiento puede llegar antes de que el centro entre en la habitación. R2 mantiene seguimiento hasta que el centro cruza a exterior, y zonas de plantas inactivas no revierten el estado. Suite histórica **24/0**; mutación de salida prematura **23/1**. Informe en `reports/K1.4-V3-R2/REPORT.md`.
 - K1.4-V3-R3: se sincroniza el caché del objetivo de fundido con el alfa efectivo cuando una planta restablece el tejado a blanco. Suite actual **32/0**, con transiciones físicas; mutación de reset **31/1**. Ver `reports/K1.4-V3-R3/REPORT.md` y `evidence/`. La ejecución general actual es **24/26** por las restricciones de escritura `user://` de P14/K1.3e; smoke del menú pasa.
+- K1.4-V3-R4: el manager reevalúa las zonas interiores después de cambiar de planta; cada zona comprueba `overlaps_body()` para recuperar una entrada que no produjo señal. Suite K1.4 **34/0** y mutación del manager **33/1**. Requiere validación visual posterior a actualizar PR #5.
 - `tools/verify.ps1` tras K1.4: **26 runners + smoke de menú de 300 fotogramas, VERIFY: ALL PASS**; ver `reports/K1.4/evidence/verify.txt`.
 - RoomGrid de ambas plantas tarda inicialmente **17,53 ms** y **0,46 ms**; al ampliar el mapa tras cambiar de chunk, la planta 0 tarda ~**31 ms** en esta ejecución headless. No es una medición en la PC/GPU del usuario ni una garantía de FPS.
 - Captura renderizada Vulkan inspeccionada: no negra, RoomGrid ON y tejado presente; `src/.godot/k14_visual.png` (ignorada). El audio no inició por WASAPI y usó driver dummy.
@@ -44,6 +45,6 @@ K1.4-V3-R3: el usuario reportó que la entrada de planta baja no desvanece el te
 
 - **V1 aprobada por el usuario (`OK V1`).**
 - **V1 y V2 aprobadas por el usuario** (V2: cuatro respuestas sí).
-- V1 y V2 aceptadas por el usuario. PR #4 (R2) está fusionada. Última validación: **V3 1=no (inferido), 2=sí, 3=no, 4=sí**. Publicar R3 en una rama nueva y volver a validar V3 cuando la PR nueva esté disponible; no iniciar K1.5 hasta `OK V3`.
+- V1 y V2 aceptadas por el usuario. PR #4 (R2) está fusionada; PR #5 (R3/R4) está abierta contra `hhg-ptm:main`, sin conflictos. Validación visual de R3: el usuario confirma que el tejado aún depende del cambio de planta y no se desvanece al reentrar por la ventana; visibilidad y alternancia funcionan. Probar V3 de nuevo con R4; no iniciar K1.5 hasta `OK V3`.
 - Borrar cubos legacy solo después de aprobación explícita para K1.3d. K1.3d no está autorizada por V2.
 - Después de V3: K1.5 V4, K1.6 V5, K1.7, K1.8 V6, K1.9 e informe global. No empezar backlog GTA sin aprobación posterior al informe global.

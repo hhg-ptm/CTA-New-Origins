@@ -1,0 +1,58 @@
+## phase14_test_runner (exit 1)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[StartupProfiler] engine_ready                                 0.00 ms (delta     0.00 ms)
+[StartupProfiler] test_world_ready_start                     897.34 ms (delta   897.33 ms)
+[TESTS P14] 4 passed, 5 failed
+ERROR: Failed to open log file for writing: user://logs/godot.log
+   at: rotate_file (core/io/logger.cpp:169)
+ERROR: [SaveManager] No se pudo abrir user://saves/test_slot.save para escritura.
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] save_slot (res://scripts/autoload/save_manager.gd:17)
+       [1] _test_save_manager_round_trip (res://tests/phase14_tests.gd:29)
+       [2] _ready (res://tests/phase14_tests.gd:9)
+[FAIL] Guardar partida funciona
+[FAIL] El archivo de guardado existe
+WARNING: [SaveManager] No existe el guardado user://saves/test_slot.save.
+   at: push_warning (core/variant/variant_utility.cpp:1033)
+   GDScript backtrace (most recent call first):
+       [0] load_slot (res://scripts/autoload/save_manager.gd:28)
+       [1] _test_save_manager_round_trip (res://tests/phase14_tests.gd:35)
+       [2] _ready (res://tests/phase14_tests.gd:9)
+[FAIL] Cargar partida funciona
+[FAIL] El dinero se restaura al cargar
+[FAIL] El año se restaura al cargar
+
+## phaseK1_3e_test_runner (exit 1)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[StartupProfiler] engine_ready                                 0.00 ms (delta     0.00 ms)
+[StartupProfiler] test_world_ready_start                       7.37 ms (delta     7.36 ms)
+[StartupProfiler] tileset_created                             73.78 ms (delta    66.41 ms)
+[StartupProfiler] floor_0_setup_start                         80.01 ms (delta     6.23 ms)
+[StartupProfiler] floor0_setup                                87.75 ms (delta     7.74 ms)
+[StartupProfiler] floor_1_setup_start                         94.19 ms (delta     6.44 ms)
+[StartupProfiler] floor1_setup                                97.08 ms (delta     2.89 ms)
+[StartupProfiler] floor_0_setup_done                         167.99 ms (delta    70.90 ms)
+[StartupProfiler] floor_1_setup_done                         171.10 ms (delta     3.11 ms)
+[StartupProfiler] test_world_ready_done                      195.37 ms (delta    24.27 ms)
+[StartupProfiler] room_grid_floor_0_start                    198.57 ms (delta     3.21 ms)
+[StartupProfiler] room_grid_floor_0_ready                    216.04 ms (delta    17.46 ms)
+[StartupProfiler] room_grid_floor_1_start                    218.97 ms (delta     2.93 ms)
+[StartupProfiler] room_grid_floor_1_ready                    221.03 ms (delta     2.06 ms)
+[StartupProfiler] wall_texture_cache_hit                     226.33 ms (delta     5.30 ms)
+[StartupProfiler] wall_texture_cache_hit                     230.66 ms (delta     4.33 ms)
+[StartupProfiler] wall_texture_cache_hit                     236.04 ms (delta     5.38 ms)
+[StartupProfiler] wall_texture_cache_hit                     239.54 ms (delta     3.50 ms)
+[StartupProfiler] wall_texture_cache_hit                     243.78 ms (delta     4.25 ms)
+PASS: TestWorld conecta K1.3e a la escena principal
+[WallMode] aristas pieces=68
+[TESTS K1.3e] 1 passed, 1 failed
+ERROR: Failed to open log file for writing: user://logs/godot.log
+   at: rotate_file (core/io/logger.cpp:169)
+ERROR: FAIL: La prueba crea un chunk temporal fuera del repo
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] _check (res://tests/phaseK1_3e_test.gd:84)
+       [1] _test_streamed_direct_edges (res://tests/phaseK1_3e_test.gd:39)

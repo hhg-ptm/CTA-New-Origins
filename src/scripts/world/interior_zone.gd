@@ -15,6 +15,7 @@ var _pending_exit: bool = false
 
 
 func _ready() -> void:
+	add_to_group(&"interior_zones")
 	collision_layer = 0
 	collision_mask = 2 # Layer 2: Player
 	monitoring = true
@@ -26,11 +27,32 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	# Reconcile occupancy as well as relying on Area2D signals. Reparenting the
+	# player between floor roots can leave an overlap without a fresh enter signal.
+	if not is_instance_valid(_tracked_player):
+		var player := get_tree().get_first_node_in_group(&"player") as PlayerController
+		if is_instance_valid(player) and player.current_floor == floor_index and overlaps_body(player):
+			_tracked_player = player
+			_pending_exit = false
 	# body_entered can fire as the player's collision shape first touches the zone,
 	# while their center still maps to an exterior cell beside the doorway. Keep
 	# checking until body_exited so crossing the threshold is not missed.
 	if is_instance_valid(_tracked_player):
 		_update_roof_for_player(_tracked_player)
+
+
+func refresh_for_player(player: PlayerController) -> void:
+	# FloorLevel.set_active_floor() resets roof modulation. Re-evaluate the active
+	# player's room immediately after a floor switch instead of waiting for a
+	# collision signal that may not fire again after reparenting.
+	if player.current_floor != floor_index:
+		if _tracked_player == player:
+			_tracked_player = null
+			_pending_exit = false
+		return
+	_tracked_player = player
+	_pending_exit = false
+	_update_roof_for_player(player)
 
 
 func _on_body_entered(body: Node2D) -> void:

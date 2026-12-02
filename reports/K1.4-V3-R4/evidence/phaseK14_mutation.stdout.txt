@@ -1,0 +1,78 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[StartupProfiler] engine_ready                                 0.00 ms (delta     0.00 ms)
+PASS: EdgeGrid cerrado clasifica la celda central como interior
+PASS: El exterior conectado al borde conserva room_id exterior
+PASS: Abrir la puerta no solicita reconstruir RoomGrid
+PASS: Una puerta abierta mantiene la clasificación estructural de habitación
+PASS: Mutación: quitar la arista de puerta conecta la habitación con el exterior
+[StartupProfiler] test_world_ready_start                      41.10 ms (delta    41.10 ms)
+[StartupProfiler] tileset_created                            105.40 ms (delta    64.30 ms)
+[StartupProfiler] floor_0_setup_start                        108.72 ms (delta     3.32 ms)
+[StartupProfiler] floor0_setup                               112.02 ms (delta     3.29 ms)
+[StartupProfiler] floor_1_setup_start                        113.83 ms (delta     1.82 ms)
+[StartupProfiler] floor1_setup                               115.86 ms (delta     2.03 ms)
+[StartupProfiler] floor_0_setup_done                         185.10 ms (delta    69.24 ms)
+[StartupProfiler] floor_1_setup_done                         187.81 ms (delta     2.71 ms)
+[StartupProfiler] test_world_ready_done                      210.41 ms (delta    22.60 ms)
+[StartupProfiler] room_grid_floor_0_start                    213.19 ms (delta     2.77 ms)
+[StartupProfiler] room_grid_floor_0_ready                    231.20 ms (delta    18.01 ms)
+[StartupProfiler] room_grid_floor_1_start                    233.81 ms (delta     2.61 ms)
+[StartupProfiler] room_grid_floor_1_ready                    236.00 ms (delta     2.19 ms)
+[StartupProfiler] wall_texture_cache_hit                     242.48 ms (delta     6.49 ms)
+[StartupProfiler] wall_texture_cache_hit                     245.89 ms (delta     3.41 ms)
+[StartupProfiler] wall_texture_cache_hit                     249.50 ms (delta     3.60 ms)
+[StartupProfiler] wall_texture_cache_hit                     252.78 ms (delta     3.28 ms)
+[StartupProfiler] wall_texture_cache_hit                     255.47 ms (delta     2.69 ms)
+PASS: TestWorld conecta RoomGrid a las dos plantas
+PASS: RoomGrid reconoce el interior de la casa real
+PASS: RoomGrid reconoce el exterior de la plaza
+[StartupProfiler] floor_0_setup_done                         425.22 ms (delta   169.75 ms)
+[StartupProfiler] floor_1_setup_done                         427.77 ms (delta     2.55 ms)
+[StartupProfiler] floor_0_setup_done                         429.77 ms (delta     2.00 ms)
+[StartupProfiler] floor_1_setup_done                         431.99 ms (delta     2.22 ms)
+[EdgePathfinder] bounds extended to [P: (-65, -65), S: (98, 130)] points=12740
+[EdgePathfinder] bounds extended to [P: (-65, -65), S: (130, 130)] points=16900
+[StartupProfiler] room_grid_floor_0_start                    567.90 ms (delta   135.91 ms)
+[StartupProfiler] room_grid_floor_0_ready                    597.28 ms (delta    29.38 ms)
+[StartupProfiler] room_grid_floor_1_start                    599.98 ms (delta     2.70 ms)
+[StartupProfiler] room_grid_floor_1_ready                    602.93 ms (delta     2.95 ms)
+PASS: La zona recupera al jugador si ya solapa pero falta body_entered
+[StartupProfiler] room_grid_floor_0_start                   1119.07 ms (delta   516.13 ms)
+[StartupProfiler] room_grid_floor_0_ready                   1147.07 ms (delta    28.00 ms)
+[StartupProfiler] room_grid_floor_1_start                   1149.93 ms (delta     2.86 ms)
+[StartupProfiler] room_grid_floor_1_ready                   1152.07 ms (delta     2.14 ms)
+PASS: La señal física de entrada desvanece el tejado en planta baja sin subir antes
+PASS: La señal física de salida restaura el tejado en planta baja
+PASS: Reentrar físicamente en planta baja vuelve a desvanecer el tejado
+[StartupProfiler] floor_0_setup_done                        2520.43 ms (delta  1368.36 ms)
+[StartupProfiler] floor_1_setup_done                        2523.00 ms (delta     2.58 ms)
+[StartupProfiler] floor_0_setup_done                        2857.51 ms (delta   334.50 ms)
+[StartupProfiler] floor_1_setup_done                        2859.92 ms (delta     2.42 ms)
+PASS: El tejado vuelve a desvanecerse al bajar si el jugador sigue dentro
+PASS: La zona recupera el tejado si otro sistema restablece su alfa
+PASS: La celda exterior junto a la puerta sigue clasificada como exterior
+PASS: Entrar desde la celda exterior y cruzar el umbral desvanece el tejado
+PASS: Salir de la zona después de entrar por el umbral restaura el tejado
+PASS: Entrar en una habitación de planta baja desvanece el tejado superior
+PASS: Salir de la habitación restaura la opacidad del tejado (alpha=1.000)
+PASS: El contenido de la planta superior queda oculto en planta baja
+PASS: El tejado superior permanece visible para poder fundirse al entrar
+[StartupProfiler] floor_0_setup_done                        5203.78 ms (delta  2343.86 ms)
+[StartupProfiler] floor_1_setup_done                        5206.23 ms (delta     2.45 ms)
+PASS: El contenido de la planta superior se muestra al subir
+PASS: Entrar en la planta superior también oculta el tejado
+PASS: La zona de planta baja no revierte el tejado mientras el jugador está arriba
+PASS: Salir por una ventana no restaura el tejado mientras el centro siga dentro
+PASS: Cruzar al exterior por la ventana restaura el tejado
+PASS: Volver a entrar desde la ventana desvanece el tejado
+PASS: El tejado queda visible al salir de nuevo por la ventana
+PASS: La señal física de reentrada por ventana desvanece el tejado
+PASS: La señal física de salida por ventana restaura el tejado
+PASS: Una segunda reentrada física por ventana vuelve a desvanecer el tejado
+[StartupProfiler] floor_0_setup_done                        7925.54 ms (delta  2719.31 ms)
+[StartupProfiler] floor_1_setup_done                        7928.31 ms (delta     2.77 ms)
+[WallMode] aristas pieces=68
+PASS: WallsN/W reciben el shader cutaway en modo aristas
+PASS: Cada sprite de arista comparte el cutaway de los muros legacy
+[TESTS K1.4] 33 passed, 1 failed

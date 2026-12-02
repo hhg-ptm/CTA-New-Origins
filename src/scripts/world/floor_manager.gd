@@ -66,7 +66,10 @@ func switch_player_to_floor(target_floor: int, world_pos: Vector2) -> void:
 	for idx: int in _floors.keys():
 		var lvl: FloorLevel = _floors[idx]
 		lvl.set_active_floor(_active_floor)
-
+	if _player != null:
+		for zone: Node in get_tree().get_nodes_in_group(&"interior_zones"):
+			if zone.has_method("refresh_for_player"):
+				zone.call("refresh_for_player", _player)
 	GameState.current_floor = _active_floor
 	EventBus.player_floor_changed.emit(_active_floor)
 
