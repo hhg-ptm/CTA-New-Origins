@@ -272,10 +272,29 @@ func _test_world_integration() -> void:
 		await get_tree().physics_frame
 	_check(player.current_floor == 1, "Dentro de la planta 1 el jugador permanece sostenido en planta 1")
 	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(4, 0)))
-	for _frame in range(3):
+	var fall_started: bool = false
+	var fall_frames: int = 0
+	var max_fall_height: float = 0.0
+	while fall_frames < 180:
 		await get_tree().physics_frame
+		fall_frames += 1
+		if manager.is_falling():
+			fall_started = true
+			max_fall_height = maxf(max_fall_height, player.get_visual_height_offset())
+		elif fall_started:
+			break
+	_check(fall_started, "Salir por la ventana superior inicia una caída")
+	_check(max_fall_height > 20.0, "La caída desplaza al jugador visualmente hacia abajo")
+	_check(fall_frames > 10, "La caída se anima durante varios fotogramas, no es instantánea")
+	_check(
+		player.current_floor == 0 and manager.get_active_floor_index() == 0,
+		"Al terminar la caída el jugador está en la planta 0"
+	)
+	_check(
+		absf(player.get_visual_height_offset()) < 0.01,
+		"Al aterrizar la altura visual vuelve a cero (sin salto)"
+	)
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
-	_check(player.current_floor == 0 and manager.get_active_floor_index() == 0, "Salir por la ventana superior sin suelo hace caer al jugador a la planta 0")
 	_check(roof.modulate.a > 0.95, "Al caer desde la ventana superior a la calle el tejado se restaura")
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(house_inside))
 	for _frame in range(3):
@@ -299,15 +318,23 @@ func _test_world_integration() -> void:
 	stairs_up.interact(player)
 	await get_tree().physics_frame
 	_check(player.current_floor == 0, "Pulsar [E] en la rampa no teletransporta")
+
+	# La altura visual debe crecer con el avance, no saltar de golpe.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -3)))
 	player.velocity = Vector2.ZERO
-	for _frame in range(3):
+	for _frame in range(4):
 		await get_tree().physics_frame
+	var ascend_height: float = player.get_visual_height_offset()
 	_check(player.current_floor == 0, "A mitad de rampa el jugador sigue en planta 0")
+	_check(ascend_height < -24.0, "La rampa sube gradualmente (altura visual negativa)")
+	_check(
+		stairs_up.get_progress() > 0.25 and stairs_up.get_progress() < 0.85,
+		"El jugador avanza por el tramo intermedio de la rampa"
+	)
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -4)))
 	player.velocity = Vector2.ZERO
 	var exit_local: Vector2 = player.position
-	for _frame in range(3):
+	for _frame in range(4):
 		await get_tree().physics_frame
 	_check(
 		player.current_floor == 1 and manager.get_active_floor_index() == 1,
@@ -317,18 +344,48 @@ func _test_world_integration() -> void:
 		player.position.distance_to(exit_local) < 1.0,
 		"El cambio de planta conserva la posición local (sin salto)"
 	)
+	_check(
+		absf(player.get_visual_height_offset()) < 0.01,
+		"Al cambiar de planta la altura visual vuelve a cero (sin salto)"
+	)
 	for _frame in range(6):
 		await get_tree().physics_frame
 	_check(player.current_floor == 1, "El jugador no cae al pasar por el extremo de la rampa")
-	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(2, -3)))
+
+	# Entrar directamente en el tercer escalón desde un lateral no debe subir.
+	manager.switch_player_to_floor(0, floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(0, 0))))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -4)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(5):
+		await get_tree().physics_frame
+	_check(player.current_floor == 0, "Entrar directamente en el tercer escalón no teletransporta")
+	_check(
+		absf(player.get_visual_height_offset()) < 0.01,
+		"La entrada lateral no aplica la altura del tramo alto"
+	)
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, 0)))
+	for _frame in range(3):
+		await get_tree().physics_frame
+
+	# Bajada: se entra por arriba y la altura visual baja hasta la planta 0.
+	manager.switch_player_to_floor(1, floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -4))))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	_check(player.current_floor == 1, "La rampa de bajada arranca en planta 1")
+	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(2, -3)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(4):
+		await get_tree().physics_frame
 	_check(player.current_floor == 1, "A mitad de la rampa de bajada el jugador sigue en planta 1")
+	_check(player.get_visual_height_offset() > 24.0, "La rampa de bajada desciende gradualmente")
 	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(2, -2)))
 	player.velocity = Vector2.ZERO
 	var down_exit_local: Vector2 = player.position
-	for _frame in range(3):
+	for _frame in range(4):
 		await get_tree().physics_frame
 	_check(
 		player.current_floor == 0 and manager.get_active_floor_index() == 0,
@@ -337,6 +394,10 @@ func _test_world_integration() -> void:
 	_check(
 		player.position.distance_to(down_exit_local) < 1.0,
 		"La bajada conserva la posición local (sin salto)"
+	)
+	_check(
+		absf(player.get_visual_height_offset()) < 0.01,
+		"Al terminar la bajada la altura visual vuelve a cero"
 	)
 
 	# Recorrido real: mantener la dirección de la rampa mueve al jugador con
@@ -348,29 +409,35 @@ func _test_world_integration() -> void:
 	Input.action_press(&"move_up")
 	Input.action_press(&"move_right")
 	var walked_up: bool = false
+	var saw_ascent_height: bool = false
 	for _frame in range(150):
 		await get_tree().physics_frame
+		if player.get_visual_height_offset() < -10.0:
+			saw_ascent_height = true
 		if player.current_floor == 1:
 			walked_up = true
 			break
 	Input.action_release(&"move_up")
 	Input.action_release(&"move_right")
 	_check(walked_up, "Caminar por la rampa sube a planta 1 sin [E]")
-	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(2, -4)))
-	player.velocity = Vector2.ZERO
-	for _frame in range(3):
+	_check(saw_ascent_height, "Durante el recorrido real la altura sube de forma progresiva")
+	for _frame in range(6):
 		await get_tree().physics_frame
 	Input.action_press(&"move_down")
 	Input.action_press(&"move_left")
 	var walked_down: bool = false
+	var saw_descent_height: bool = false
 	for _frame in range(160):
 		await get_tree().physics_frame
+		if player.get_visual_height_offset() > 10.0:
+			saw_descent_height = true
 		if player.current_floor == 0:
 			walked_down = true
 			break
 	Input.action_release(&"move_down")
 	Input.action_release(&"move_left")
 	_check(walked_down, "Caminar por la rampa baja a planta 0 sin [E]")
+	_check(saw_descent_height, "Durante el recorrido real de bajada la altura desciende de forma progresiva")
 
 	world.call("set_edge_walls_enabled", true)
 	await get_tree().process_frame

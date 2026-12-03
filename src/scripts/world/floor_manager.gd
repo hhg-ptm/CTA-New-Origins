@@ -8,12 +8,21 @@ extends Node2D
 ## automatically. This is what makes dynamic interiors safe.
 
 @export var auto_fall_enabled: bool = true
+## Gravedad visual de la caída, en píxeles por segundo al cuadrado. La altura
+## de planta son 192 px, así que una caída de una planta dura ~0,4 s.
+@export var fall_gravity_px: float = 2400.0
 
 var _floors: Dictionary = {} # int -> FloorLevel
 var _active_floor: int = 0
 var _player: PlayerController
 var _cutaway_signature: int = -2147483648
 var _is_player_indoors: bool = false
+
+var _falling: bool = false
+var _fall_from_floor: int = 0
+var _fall_to_floor: int = 0
+var _fall_drop_px: float = 0.0
+var _fall_elapsed: float = 0.0
 
 
 func register_floor(level: FloorLevel) -> void:
@@ -47,9 +56,19 @@ func _process(_delta: float) -> void:
 		active_level.update_player_cutaway(_player.global_position, radius)
 
 
-func _physics_process(_delta: float) -> void:
-	if auto_fall_enabled:
+func _physics_process(delta: float) -> void:
+	if _falling:
+		_update_fall(delta)
+	elif auto_fall_enabled:
 		_check_unsupported_floor_fall()
+
+
+func is_falling() -> bool:
+	return _falling
+
+
+func get_fall_height() -> float:
+	return _player.get_visual_height_offset() if _player != null else 0.0
 
 
 ## Drops the player down to the highest supported floor below whenever they step
@@ -78,7 +97,45 @@ func _check_unsupported_floor_fall() -> void:
 				landing_floor = candidate
 				break
 
+	_start_fall(fallen_from, landing_floor)
+
+
+## Inicia una caída visual: el jugador sigue perteneciendo a la planta alta,
+## pero su sprite, luces y cámara descienden con gravedad hasta el suelo.
+## Al terminar se cambia de planta en la misma posición de pantalla.
+func _start_fall(from_floor: int, to_floor: int) -> void:
+	if _player == null or _falling:
+		return
+	_falling = true
+	_fall_from_floor = from_floor
+	_fall_to_floor = to_floor
+	_fall_drop_px = maxf(1.0, float(from_floor - to_floor) * IsoConfig.LEVEL_HEIGHT_PX)
+	_fall_elapsed = 0.0
+	_player.set_visual_height_offset(0.0)
+	_player.set_movement_locked(true)
+
+
+func _update_fall(delta: float) -> void:
+	if _player == null:
+		_falling = false
+		return
+	_fall_elapsed += delta
+	var height: float = 0.5 * fall_gravity_px * _fall_elapsed * _fall_elapsed
+	if height >= _fall_drop_px:
+		_player.set_visual_height_offset(_fall_drop_px)
+		_finish_fall()
+		return
+	_player.set_visual_height_offset(height)
+
+
+func _finish_fall() -> void:
+	var fallen_from: int = _fall_from_floor
+	var landing_floor: int = _fall_to_floor
+	_falling = false
+	# `switch_player_to_floor` compensa la altura de planta y reinicia el
+	# offset visual, así que no hay salto de posición en pantalla.
 	switch_player_to_floor(landing_floor, _player.global_position)
+	_player.set_movement_locked(false)
 	_player.velocity *= 0.25
 	EventBus.noise_emitted.emit(_player.global_position, landing_floor, 260.0, _player.get_instance_id())
 	EventBus.notification_pushed.emit(
@@ -154,6 +211,8 @@ func switch_player_to_floor(target_floor: int, world_pos: Vector2) -> void:
 		push_warning("FloorManager: Target floor %d does not exist." % target_floor)
 		return
 
+	var was_falling: bool = _falling
+	_falling = false
 	var target_level: FloorLevel = _floors[target_floor]
 	var prev_floor: int = _active_floor
 	_active_floor = target_floor
@@ -170,6 +229,11 @@ func switch_player_to_floor(target_floor: int, world_pos: Vector2) -> void:
 		var floor_delta: int = target_floor - prev_floor
 		_player.global_position = Vector2(world_pos.x, world_pos.y - float(floor_delta) * IsoConfig.LEVEL_HEIGHT_PX)
 		_player.current_floor = target_floor
+		# Una rampa o caída deja un offset visual; al cambiar de planta la
+		# geometría ya compensa esa altura y el offset debe volver a cero.
+		_player.set_visual_height_offset(0.0)
+		if was_falling:
+			_player.set_movement_locked(false)
 
 	for idx: int in _floors.keys():
 		var lvl: FloorLevel = _floors[idx]

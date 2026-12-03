@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-03
 Base: `430e376` (main del fork)
-Estado: **pendiente de validación visual del usuario**. No iniciar K1.5 antes de `OK V3`.
+Estado: **superado por K1.4-V3-R7** (`reports/K1.4-V3-R7/REPORT.md`), que añade la subida gradual y la caída animada. No iniciar K1.5 antes de `OK V3`.
 
 ## Observaciones del usuario que originan R6
 

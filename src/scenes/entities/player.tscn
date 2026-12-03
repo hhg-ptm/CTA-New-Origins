@@ -22,6 +22,11 @@ collision_mask = 17
 motion_mode = 1
 script = ExtResource("1_player")
 
+[node name="Shadow" type="Polygon2D" parent="."]
+z_index = -1
+color = Color(0, 0, 0, 0.28)
+polygon = PackedVector2Array(-18, 0, -12, -6, 0, -9, 12, -6, 18, 0, 12, 6, 0, 9, -12, 6)
+
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("2_sprite")
 offset = Vector2(0, -20)

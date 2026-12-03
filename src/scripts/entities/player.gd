@@ -23,10 +23,22 @@ var current_floor: int = 0
 var move_state: MoveState = MoveState.IDLE
 var flashlight_on: bool = false
 var current_vehicle: Vehicle = null
+## Altura visual sobre el plano de la planta (rampas y caídas). No cambia
+## `global_position`: la lógica de celdas y plantas sigue usando el plano.
+var _visual_height: float = 0.0
+var _movement_locked: bool = false
 
 var _step_timer: float = 0.0
 var _nearby_interactables: Array[Interactable] = []
+var _base_sprite_pos: Vector2
+var _base_vision_pos: Vector2
+var _base_flashlight_pos: Vector2
+var _base_ambient_pos: Vector2
+var _base_camera_pos: Vector2
+var _base_shadow_scale: Vector2
+var _base_shadow_alpha: float
 
+@onready var _shadow: Polygon2D = $Shadow
 @onready var _sprite: Sprite2D = $Sprite2D
 @onready var _interaction_area: Area2D = $InteractionArea
 @onready var _vision: VisionComponent = $VisionComponent
@@ -37,6 +49,7 @@ var _nearby_interactables: Array[Interactable] = []
 @onready var _body_health_component: BodyHealthComponent = $BodyHealthComponent
 @onready var _equipment_component: EquipmentComponent = $EquipmentComponent
 @onready var _skills_component: SkillsComponent = $SkillsComponent
+@onready var _camera: Camera2D = $IsoCamera
 
 
 func _ready() -> void:
@@ -51,9 +64,50 @@ func _ready() -> void:
 	if _needs_component != null and _equipment_component != null:
 		_needs_component.equipment = _equipment_component
 
+	_base_sprite_pos = _sprite.position
+	_base_vision_pos = _vision.position
+	_base_flashlight_pos = _flashlight.position
+	_base_ambient_pos = _ambient_glow.position
+	_base_camera_pos = _camera.position
+	_base_shadow_scale = _shadow.scale
+	_base_shadow_alpha = _shadow.color.a
+
+
+## Desplaza solo la parte visual (sprite, luces y cámara) para que el jugador
+## suba o baje por una rampa sin falsear su celda/planta lógica.
+func set_visual_height_offset(offset: float) -> void:
+	_visual_height = offset
+	_sprite.position.y = _base_sprite_pos.y + offset
+	_vision.position.y = _base_vision_pos.y + offset
+	_flashlight.position.y = _base_flashlight_pos.y + offset
+	_ambient_glow.position.y = _base_ambient_pos.y + offset
+	_camera.position.y = _base_camera_pos.y + offset
+	# La sombra se queda en el plano: al subir por la rampa o caer, su tamaño
+	# y opacidad se reducen para no parecer una mancha pegada al personaje.
+	var height_ratio: float = clampf(absf(offset) / IsoConfig.LEVEL_HEIGHT_PX, 0.0, 1.5)
+	_shadow.scale = _base_shadow_scale * (1.0 - 0.25 * height_ratio)
+	var shadow_color: Color = _shadow.color
+	shadow_color.a = _base_shadow_alpha * (1.0 - 0.45 * height_ratio)
+	_shadow.color = shadow_color
+
+
+func get_visual_height_offset() -> float:
+	return _visual_height
+
+
+## Bloquea el control mientras dura una caída o transición.
+func set_movement_locked(locked: bool) -> void:
+	_movement_locked = locked
+	if locked:
+		velocity = Vector2.ZERO
+
+
+func is_movement_locked() -> bool:
+	return _movement_locked
+
 
 func _unhandled_input(event: InputEvent) -> void:
-	if GameState.ui_modal_open:
+	if GameState.ui_modal_open or _movement_locked:
 		return
 	if in_vehicle():
 		if event.is_action_pressed(&"interact"):
@@ -89,6 +143,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if in_vehicle():
+		velocity = Vector2.ZERO
+		move_and_slide()
+		return
+	if _movement_locked:
 		velocity = Vector2.ZERO
 		move_and_slide()
 		return

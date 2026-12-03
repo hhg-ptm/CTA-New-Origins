@@ -26,10 +26,27 @@ func _ready() -> void:
 	var world_pos: Vector2 = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(cell))
 	var manager: FloorManager = world.get_node("FloorManager") as FloorManager
 	var target_floor: int = int(OS.get_environment("CAPTURE_FLOOR")) if OS.get_environment("CAPTURE_FLOOR") != "" else 0
+	var floor_ref: FloorLevel = floor_one if target_floor != 0 else floor_zero
 	if target_floor != 0:
 		manager.switch_player_to_floor(target_floor, world_pos)
 	else:
 		player.global_position = world_pos
+
+	# Recorrido de rampa: entrar primero por la base para que el tramo sea
+	# válido y después colocarse a media subida/bajada con altura progresiva.
+	var ramp_entry: String = OS.get_environment("CAPTURE_RAMP_ENTRY")
+	if ramp_entry != "":
+		var entry_parts: PackedStringArray = ramp_entry.split(",")
+		if entry_parts.size() == 2:
+			var entry_cell := Vector2i(int(entry_parts[0]), int(entry_parts[1]))
+			var entry_pos: Vector2 = floor_ref.ground_layer.to_global(floor_ref.ground_layer.map_to_local(entry_cell))
+			player.global_position = entry_pos
+			for _i in range(5):
+				await get_tree().physics_frame
+			player.global_position = floor_ref.ground_layer.to_global(floor_ref.ground_layer.map_to_local(cell))
+			for _i in range(4):
+				await get_tree().physics_frame
+			print("[CaptureV3] ramp h=%.1f" % player.get_visual_height_offset())
 
 	if OS.get_environment("CAPTURE_LEGACY") == "1":
 		world.call("set_edge_walls_enabled", false)
@@ -52,9 +69,19 @@ func _ready() -> void:
 			var z: float = float(OS.get_environment("CAPTURE_ZOOM"))
 			camera.set("_target_zoom", z)
 			camera.zoom = Vector2(z, z)
-	var frames: int = int(OS.get_environment("CAPTURE_FRAMES")) if OS.get_environment("CAPTURE_FRAMES") != "" else 60
-	for _i in range(frames):
-		await get_tree().process_frame
+	if OS.get_environment("CAPTURE_FALL") == "1":
+		# Captura a mitad de la caída animada, no el resultado instantáneo.
+		for _i in range(300):
+			await get_tree().physics_frame
+			if manager.is_falling() and player.get_visual_height_offset() >= 80.0:
+				break
+		print("[CaptureV3] fall h=%.1f falling=%s" % [
+			player.get_visual_height_offset(), str(manager.is_falling())
+		])
+	else:
+		var frames: int = int(OS.get_environment("CAPTURE_FRAMES")) if OS.get_environment("CAPTURE_FRAMES") != "" else 60
+		for _i in range(frames):
+			await get_tree().process_frame
 	var img: Image = get_viewport().get_texture().get_image()
 	var path: String = OS.get_environment("CAPTURE_PATH")
 	if path == "":
