@@ -1,27 +1,27 @@
-# Última actualización: K1.4-V3-R7 — rampa gradual y caída animada
+# Última actualización: K1.4-V3-R8 — escalera real, planta progresiva y visión con memoria
 
-R7 corrige los dos fallos que encontraste al probar R6:
+R8 responde a lo que pediste después de R7:
 
-- La rampa ya no cambia de planta al entrar en el tercer escalón. Ahora la altura sube/baja de forma continua mientras caminas y el cambio se dispara al completar el 97 % del tramo. Unos raíles físicos impiden entrar por los lados o por arriba, así que hay que recorrerla desde la base.
-- La caída desde la ventana superior ya no es instantánea: el personaje cae con gravedad durante ~0,4 s, la cámara le sigue y aterriza en la calle conservando la posición de pantalla.
-- El personaje tiene una sombra anclada al suelo para que la altura de la rampa se lea mejor.
+- La escalera ya no es una baldosa plana: tiene 10 peldaños con huella, contrahuella y perfil, y una altura real de 192 px. La planta superior tiene un hueco de escalera para que se vean los peldaños.
+- Al subir, la planta de arriba va apareciendo poco a poco: primero casi invisible, después translúcida y al final opaca. El personaje y la escalera se dibujan por encima para que no desaparezcan bajo el suelo.
+- La visión funciona como en Project Zomboid: solo se ilumina lo que entra en el cono del personaje. Lo que dejas de mirar queda en memoria unos segundos y después se funde a negro. Es código original; no se ha copiado nada del juego.
 
-Resultados de esta ejecución: `phaseK1_4` **81/0** (incluye recorrido real con entrada de movimiento, entrada lateral sin teletransporte y caída de más de 10 fotogramas), `phaseK1_3b` **25/0** y `tools/verify.ps1` **VERIFY: ALL PASS**. Informe: `reports/K1.4-V3-R7/REPORT.md`. Capturas inspeccionadas fuera de Git: `C:\Users\cerbe\AppData\Local\Temp\opencode\r8_ramp_mid.png`, `r8_ramp_down_mid.png`, `r8_fall_mid.png`, `r8_inside_ground.png` y `r8_outside.png`.
+Resultados de esta ejecución: `phaseK1_4` **96/0**, `phaseK1_3b` **25/0**, `tools/verify.ps1` **VERIFY: ALL PASS** y `main.tscn` arranca sin errores. Informe: `reports/K1.4-V3-R8/REPORT.md`. Capturas inspeccionadas fuera de Git en `C:\Users\cerbe\AppData\Local\Temp\opencode\`: `r10_main_stairs.png`, `r10_stairs_down_game2.png`, `r10_reveal_000/050/100.png` y `r10_vision_visible/memory/faded.png`.
 
 ## CÓMO PROBARLO
 
 Abre el proyecto en Godot 4.7.2 desde esta misma carpeta (o haz `git pull origin main` si usas otra copia), pulsa **F5** y elige **Nueva partida**. No toques la tecla **7**.
 
-1. **¿Sí/No?** Entra en la casa por la puerta sur, ve a la base de la rampa y camina hasta arriba: ¿ves al personaje subir poco a poco, con la sombra quedándose abajo, y el cambio a la planta 1 solo al final?
-2. **¿Sí/No?** Intenta entrar directamente en el tercer escalón desde un lado o desde arriba: ¿ya no te teletransporta y tienes que ir a la base para subir?
-3. **¿Sí/No?** Desde la planta 1, recorre la rampa hacia abajo: ¿el personaje baja gradualmente y termina en la planta 0 sin salto?
-4. **¿Sí/No?** Sal por la ventana de la planta superior: ¿ves una caída animada hasta la calle en lugar de aparecer de golpe en el suelo?
-5. **¿Sí/No?** Pulsar `E` sobre la rampa sigue sin teletransportar y, al terminar la subida o bajada, no apareces desplazado en el plano.
+1. **¿Sí/No?** Entra en la casa por la puerta sur, acércate a la base de la escalera y mírala: ¿se ven peldaños con altura y volumen, y ya no parece una baldosa o un cuadro en el suelo?
+2. **¿Sí/No?** Camina hasta arriba: ¿la planta superior va apareciendo progresivamente (casi invisible, luego translúcida y al final opaca) sin que el personaje desaparezca ni se caiga por el hueco?
+3. **¿Sí/No?** Desde la planta 1, recorre la escalera hacia abajo: ¿bajas caminando, sin teletransporte y sin caer por el hueco, y la planta baja sigue viéndose normal?
+4. **¿Sí/No?** Mira a un lado y después gira la vista: ¿lo que ya habías visto queda unos segundos en penumbra y luego se apaga, mientras el resto del mundo sigue oscuro?
+5. **¿Sí/No?** En la escena real (con HUD), ¿el personaje y la interfaz siguen legibles, y el sistema no rompe puertas, ventanas, tejado ni el cambio de planta?
 
 Responde `OK V3` solo si las cinco son sí. Si falla alguna, indica el número y qué viste. No continúo con K1.5 antes de `OK V3`.
 
 ## Notas
 
-- La caída ya está animada; no queda pendiente de una fase posterior.
-- El interior se ve oscuro fuera del círculo de la linterna porque la iluminación de interiores es K1.5; no es un fallo de esta puerta.
+- La oscuridad fuera del cono es intencionada: es el nuevo sistema de visión, no un fallo de iluminación. La iluminación de interiores sigue siendo K1.5.
+- La memoria visual dura unos 2,5 s y tarda otros 1,8 s en fundirse. Si lo ves demasiado oscuro o demasiado lento, dímelo y lo ajusto.
 - Las capturas de esta ejecución están en la carpeta temporal indicada; no se suben al repositorio.

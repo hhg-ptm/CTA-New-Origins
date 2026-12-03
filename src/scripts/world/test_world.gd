@@ -86,6 +86,9 @@ func _ready() -> void:
 	_spawn_survival_props()
 	_spawn_vehicles()
 	_spawn_npcs_and_shops()
+	var perception: PerceptionSystem = get_node_or_null("Perception") as PerceptionSystem
+	if perception != null:
+		perception.setup(_player, _floor_manager)
 	StartupProfiler.mark("test_world_ready_done")
 
 	# Convert remaining hand-authored/old wall tiles; generated interiors already
@@ -310,11 +313,18 @@ func _build_two_story_house() -> void:
 	_floor_1.y_sort_root.add_child(win1)
 
 	# Rampa física de tres celdas: (2,-2) entrada -> (2,-4) salida. Se recorre
-	# caminando; al llegar al extremo cambia de planta sin pulsar [E].
+	# caminando; al llegar al extremo cambia de planta sin pulsar [E]. Las
+	# celdas ya tienen suelo de madera: la escalera real la dibuja el nodo
+	# StairsInteractable con peldaños isométricos, no una baldosa plana.
 	var ramp_cells: Array[Vector2i] = [Vector2i(2, -2), Vector2i(2, -3), Vector2i(2, -4)]
 	for ramp_cell: Vector2i in ramp_cells:
-		_floor_0.ground_layer.set_cell(ramp_cell, IsoTileSetFactory.SOURCE_ARCH, IsoTileSetFactory.TILE_STAIRS_UP)
-		_floor_1.ground_layer.set_cell(ramp_cell, IsoTileSetFactory.SOURCE_ARCH, IsoTileSetFactory.TILE_STAIRS_DOWN)
+		_floor_0.ground_layer.set_cell(ramp_cell, IsoTileSetFactory.SOURCE_ARCH, IsoTileSetFactory.TILE_WOOD_FLOOR)
+	# En la planta superior dejamos un hueco de escalera sobre el tramo: si el
+	# suelo tapara los peldaños, la escalera se vería como una cinta bajo una
+	# baldosa. La celda de salida (2,-4) conserva suelo como rellano; las dos
+	# celdas inferiores se vacían de verdad (el relleno inicial ya las pintó).
+	_floor_1.ground_layer.erase_cell(Vector2i(2, -3))
+	_floor_1.ground_layer.erase_cell(Vector2i(2, -2))
 
 	var stairs_up: StairsInteractable = STAIRS_SCENE.instantiate() as StairsInteractable
 	stairs_up.name = "StairsUp"

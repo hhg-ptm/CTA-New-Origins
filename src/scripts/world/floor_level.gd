@@ -20,6 +20,9 @@ var _is_active_floor: bool = false
 ## edificio. Fuera de él las paredes se ven completas.
 var _cutaway_enabled: bool = false
 var room_grid_bounds: Rect2i = Rect2i()
+## Al subir una rampa, la planta de destino se revela poco a poco. 1 = normal.
+var _climb_reveal: float = 1.0
+var _floor_tint: Color = Color.WHITE
 
 var _wall_shader_mat: ShaderMaterial
 
@@ -90,11 +93,8 @@ func set_active_floor(active_floor: int) -> void:
 	var is_current: bool = (floor_index == active_floor)
 	_is_active_floor = is_current
 	visible = true
-	var floor_tint: Color = Color.WHITE if is_current else Color(0.55, 0.58, 0.65, 1.0)
-	if ground_layer != null:
-		ground_layer.modulate = floor_tint
-	if y_sort_root != null:
-		y_sort_root.modulate = floor_tint
+	_floor_tint = Color.WHITE if is_current else Color(0.55, 0.58, 0.65, 1.0)
+	_apply_floor_modulate()
 	# La visibilidad de la planta la decide set_floor_hidden() desde FloorManager,
 	# que conoce el edificio ocupado. El tejado no se oculta por índice de planta:
 	# su opacidad la controla InteriorZone y debe seguir visible para otras casas.
@@ -109,6 +109,26 @@ func set_active_floor(active_floor: int) -> void:
 			if child is Interactable:
 				child.set_floor_active(is_current)
 	StartupProfiler.mark("floor_%d_setup_done" % floor_index)
+
+
+## Revela la planta de destino de una rampa de forma progresiva: 0 = oculta,
+## 1 = completamente visible. No toca el tejado, que lo gestiona InteriorZone.
+func set_climb_reveal(value: float) -> void:
+	_climb_reveal = clampf(value, 0.0, 1.0)
+	_apply_floor_modulate()
+
+
+func get_climb_reveal() -> float:
+	return _climb_reveal
+
+
+func _apply_floor_modulate() -> void:
+	var tint: Color = _floor_tint
+	tint.a *= _climb_reveal
+	if ground_layer != null:
+		ground_layer.modulate = tint
+	if y_sort_root != null:
+		y_sort_root.modulate = tint
 
 
 ## Activa o desactiva el recorte de muros. FloorManager lo llama según si el

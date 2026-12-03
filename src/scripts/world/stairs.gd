@@ -23,10 +23,25 @@ signal floor_transition_requested(actor: Node2D, target_floor: int, target_world
 @export var rail_thickness: float = 8.0
 ## Fracción mínima del tramo que debe recorrerse para cambiar de planta.
 @export var transition_progress: float = 0.97
+## Construye peldaños isométricos reales (no una baldosa plana).
+@export var build_steps: bool = true
+@export var step_count: int = 10
+@export var step_top_color: Color = Color(0.64, 0.49, 0.34, 1.0)
+@export var step_riser_color: Color = Color(0.42, 0.30, 0.21, 1.0)
+@export var step_side_color: Color = Color(0.30, 0.22, 0.16, 1.0)
+## Mientras el jugador sube, jugador y escalera se dibujan por encima de la
+## planta que se revela. Si no, el suelo translúcido de la planta superior tapa
+## la mitad inferior del tramo (que queda por delante en pantalla).
+const CLIMB_RENDER_Z: int = 2000
+const STAIRS_CLIMB_RENDER_Z: int = 1500
 
 var _tracked: PlayerController
 var _shape: CollisionShape2D
 var _rails: StaticBody2D
+var _visual_root: Node2D
+var _visual_polygon_count: int = 0
+var _visual_min_y: float = 0.0
+var _visual_max_y: float = 0.0
 var _direction: Vector2 = Vector2.UP
 var _perpendicular: Vector2 = Vector2.RIGHT
 var _length: float = 1.0
@@ -46,6 +61,8 @@ func _ready() -> void:
 	_configure_shape()
 	if build_rails:
 		_build_rails()
+	if build_steps:
+		_build_visual_steps()
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 
@@ -109,6 +126,89 @@ func _add_rail(rails: StaticBody2D, center: Vector2, size: Vector2) -> void:
 	rails.add_child(shape_node)
 
 
+## Construye una escalera isométrica de peldaños con huella y contrahuella.
+## Se dibuja como nodo hermano del YSortRoot y con z=-1 para quedar por encima
+## del suelo y por debajo de muros/jugador (el jugador siempre se ve encima).
+func _build_visual_steps() -> void:
+	if step_count < 1 or get_parent() == null:
+		return
+	_visual_root = Node2D.new()
+	_visual_root.name = "StairsVisual"
+	_visual_root.z_index = -1
+	_visual_root.position = position
+	get_parent().add_child(_visual_root)
+
+	# La anchura de un peldaño es la arista de una baldosa (eje X del mapa);
+	# el avance es la dirección de salida. La altura se aplica como offset de
+	# pantalla, igual que `set_visual_height_offset` del jugador.
+	var across: Vector2 = Vector2(IsoConfig.HALF_W, IsoConfig.HALF_H)
+	var step_vec: Vector2 = _direction * (_length / float(step_count))
+	var rise: float = IsoConfig.LEVEL_HEIGHT_PX / float(step_count)
+	_visual_min_y = 0.0
+	_visual_max_y = 0.0
+	# De arriba abajo: los peldaños cercanos a la cámara se dibujan después.
+	for i: int in range(step_count - 1, -1, -1):
+		var p0: Vector2 = step_vec * float(i)
+		var p1: Vector2 = step_vec * float(i + 1)
+		var h0: float = _height_sign * float(i) * rise
+		var h1: float = _height_sign * float(i + 1) * rise
+
+		# Huella: paralelogramo horizontal a la altura del peldaño.
+		var top: Polygon2D = _make_step_polygon(PackedVector2Array([
+			p0 - across * 0.5 + Vector2(0.0, h1),
+			p0 + across * 0.5 + Vector2(0.0, h1),
+			p1 + across * 0.5 + Vector2(0.0, h1),
+			p1 - across * 0.5 + Vector2(0.0, h1),
+		]), step_top_color.lightened(0.03 * float(i % 3)))
+		_visual_root.add_child(top)
+
+		# Contrahuella vertical en el borde de entrada del peldaño.
+		var riser: Polygon2D = _make_step_polygon(PackedVector2Array([
+			p0 - across * 0.5 + Vector2(0.0, h0),
+			p0 + across * 0.5 + Vector2(0.0, h0),
+			p0 + across * 0.5 + Vector2(0.0, h1),
+			p0 - across * 0.5 + Vector2(0.0, h1),
+		]), step_riser_color)
+		_visual_root.add_child(riser)
+
+		# Laterales: solo el lado lejano. El lado cercano a la cámara taparía
+		# las huellas con un muro macizo y la escalera parecería un poste; las
+		# contrahuellas ya dan volumen suficiente.
+		var far_offset: Vector2 = across * 0.5 * -1.0
+		var side_face: Polygon2D = _make_step_polygon(PackedVector2Array([
+			p0 + far_offset,
+			p1 + far_offset,
+			p1 + far_offset + Vector2(0.0, h1),
+			p0 + far_offset + Vector2(0.0, h0),
+		]), step_side_color)
+		_visual_root.add_child(side_face)
+
+
+func _make_step_polygon(points: PackedVector2Array, color: Color) -> Polygon2D:
+	var poly: Polygon2D = Polygon2D.new()
+	poly.polygon = points
+	poly.color = color
+	poly.antialiased = true
+	_visual_polygon_count += 1
+	for p: Vector2 in points:
+		_visual_min_y = minf(_visual_min_y, p.y)
+		_visual_max_y = maxf(_visual_max_y, p.y)
+	return poly
+
+
+## Altura real dibujada por los peldaños, en píxeles de pantalla.
+func get_visual_height_px() -> float:
+	return _visual_max_y - _visual_min_y
+
+
+func get_visual_polygon_count() -> int:
+	return _visual_polygon_count
+
+
+func get_visual_root() -> Node2D:
+	return _visual_root
+
+
 func _physics_process(_delta: float) -> void:
 	if not monitoring:
 		_clear_tracking()
@@ -149,6 +249,7 @@ func _begin_tracking(player: PlayerController) -> void:
 	_entry_valid = _entry_progress <= 0.35
 	if not _entry_valid:
 		player.set_visual_height_offset(0.0)
+		player.z_index = 0
 
 
 func _apply_visual_height(progress: float) -> void:
@@ -156,6 +257,10 @@ func _apply_visual_height(progress: float) -> void:
 		return
 	var height: float = _height_sign * progress * IsoConfig.LEVEL_HEIGHT_PX
 	_tracked.set_visual_height_offset(height)
+	var climbing: bool = absf(height) > 0.5
+	_tracked.z_index = CLIMB_RENDER_Z if climbing else 0
+	if _visual_root != null:
+		_visual_root.z_index = STAIRS_CLIMB_RENDER_Z if climbing else -1
 
 
 func _finish_transition() -> void:
@@ -167,12 +272,17 @@ func _finish_transition() -> void:
 	actor.set_visual_height_offset(_height_sign * IsoConfig.LEVEL_HEIGHT_PX)
 	_tracked = null
 	_entry_valid = false
+	if _visual_root != null:
+		_visual_root.z_index = -1
 	floor_transition_requested.emit(actor, target_floor, actor.global_position)
 
 
 func _clear_tracking() -> void:
 	if _tracked != null and is_instance_valid(_tracked):
 		_tracked.set_visual_height_offset(0.0)
+		_tracked.z_index = 0
+	if _visual_root != null:
+		_visual_root.z_index = -1
 	_tracked = null
 	_progress = 0.0
 	_entry_progress = 0.0
@@ -213,6 +323,19 @@ func _set_rails_active(active: bool) -> void:
 	for child: Node in _rails.get_children():
 		if child is CollisionShape2D:
 			(child as CollisionShape2D).set_deferred("disabled", not active)
+
+
+## True si `world_pos` cae dentro del pasillo de la rampa. El hueco de la
+## planta superior no tiene baldosa, así que el sistema de caída debe saber que
+## la escalera sostiene al jugador y no debe dejarlo caer por el hueco.
+func supports_world_position(world_pos: Vector2) -> bool:
+	if not monitoring or not is_inside_tree():
+		return false
+	var local: Vector2 = world_pos - global_position
+	var along: float = local.dot(_direction)
+	if along < -4.0 or along > _length + 4.0:
+		return false
+	return absf(local.dot(_perpendicular)) <= corridor_width * 0.5 + 2.0
 
 
 ## Expuesto para pruebas: altura visual actual dentro del tramo (0..1).

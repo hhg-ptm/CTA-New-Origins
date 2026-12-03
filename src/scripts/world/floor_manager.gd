@@ -17,6 +17,8 @@ var _active_floor: int = 0
 var _player: PlayerController
 var _cutaway_signature: int = -2147483648
 var _is_player_indoors: bool = false
+## Planta que se está revelando al subir una rampa (-1 si no hay ninguna).
+var _climb_target: int = -1
 
 var _falling: bool = false
 var _fall_from_floor: int = 0
@@ -48,7 +50,16 @@ func get_active_floor_index() -> int:
 	return _active_floor
 
 
+func get_floor_indices() -> Array:
+	return _floors.keys()
+
+
+func get_climb_target() -> int:
+	return _climb_target
+
+
 func _process(_delta: float) -> void:
+	_update_climb_reveal()
 	_refresh_interior_visibility()
 	if _player != null and _floors.has(_active_floor):
 		var active_level: FloorLevel = _floors[_active_floor]
@@ -87,6 +98,11 @@ func _check_unsupported_floor_fall() -> void:
 	)
 	if active_level.ground_layer.get_cell_source_id(cell) != -1:
 		return
+	# El hueco de la escalera no tiene baldosa a propósito. Si el jugador está
+	# sobre el pasillo de una rampa activa, la escalera lo sostiene y no debe
+	# dispararse una caída por el hueco.
+	if _is_supported_by_stairs(active_level):
+		return
 
 	var fallen_from: int = _active_floor
 	var landing_floor: int = 0
@@ -98,6 +114,17 @@ func _check_unsupported_floor_fall() -> void:
 				break
 
 	_start_fall(fallen_from, landing_floor)
+
+
+func _is_supported_by_stairs(level: FloorLevel) -> bool:
+	if _player == null or level.y_sort_root == null:
+		return false
+	for child: Node in level.y_sort_root.get_children():
+		if child is StairsInteractable:
+			var stairs: StairsInteractable = child as StairsInteractable
+			if stairs.supports_world_position(_player.global_position):
+				return true
+	return false
 
 
 ## Inicia una caída visual: el jugador sigue perteneciendo a la planta alta,
@@ -151,6 +178,43 @@ func _finish_fall() -> void:
 		health.apply_damage(BodyHealth.Part.RIGHT_LEG, dmg, injury)
 
 
+## Al subir por una rampa, la planta de destino se muestra de forma gradual
+## conforme sube la altura visual. Al bajar no hace falta: la planta inferior ya
+## está visible. El techo/tejado no se toca aquí (lo gestiona InteriorZone).
+func _update_climb_reveal() -> void:
+	var target: int = -1
+	var reveal: float = 1.0
+	if _player != null and not _falling:
+		var h: float = _player.get_visual_height_offset()
+		# Solo al subir hay una planta nueva que revelar. Al bajar, la planta
+		# inferior ya está visible: atenuarla la volvería translúcida sin motivo.
+		if h < -1.0:
+			target = _active_floor + 1
+			if not _floors.has(target):
+				target = -1
+			else:
+				var t: float = clampf(-h / IsoConfig.LEVEL_HEIGHT_PX, 0.0, 1.0)
+				# Aparición tardía: al principio se ve sobre todo la escalera;
+				# cerca del final la planta superior ya está completa.
+				reveal = smoothstep(0.12, 1.0, t)
+	if target == -1 and _climb_target == -1:
+		return
+	if target != _climb_target and _climb_target != -1:
+		var previous: FloorLevel = _floors.get(_climb_target, null)
+		if previous != null:
+			previous.set_climb_reveal(1.0)
+		_climb_target = target
+		_refresh_interior_visibility(true)
+	elif target != _climb_target:
+		_climb_target = target
+		_refresh_interior_visibility(true)
+	if _climb_target != -1:
+		var level: FloorLevel = _floors.get(_climb_target, null)
+		if level != null:
+			level.set_floor_hidden(false)
+			level.set_climb_reveal(reveal)
+
+
 ## Decide qué plantas se ven. Fuera de cualquier edificio se ven todas (la
 ## superior con su tejado). Dentro del edificio ocupado se oculta el contenido
 ## de las plantas por encima del jugador, pero solo si ese edificio continúa
@@ -182,6 +246,10 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 		var hidden: bool = false
 		if occupied != null and level.floor_index > _active_floor and level.room_grid != null:
 			hidden = _building_continues_on_floor(level, occupied)
+		# La planta que se está revelando al subir debe permanecer visible aunque
+		# el jugador siga dentro de la planta inferior.
+		if level.floor_index == _climb_target:
+			hidden = false
 		level.set_floor_hidden(hidden)
 		# El recorte de muros solo se aplica dentro del edificio ocupado y en la
 		# planta activa. Fuera se ven las paredes completas.
@@ -211,6 +279,14 @@ func switch_player_to_floor(target_floor: int, world_pos: Vector2) -> void:
 		push_warning("FloorManager: Target floor %d does not exist." % target_floor)
 		return
 
+	# La rampa termina aquí: la planta que se estaba revelando vuelve a su
+	# opacidad normal antes de recalcular la visibilidad de la nueva planta.
+	if _climb_target != -1:
+		var previous_reveal: FloorLevel = _floors.get(_climb_target, null)
+		if previous_reveal != null:
+			previous_reveal.set_climb_reveal(1.0)
+		_climb_target = -1
+
 	var was_falling: bool = _falling
 	_falling = false
 	var target_level: FloorLevel = _floors[target_floor]
@@ -232,6 +308,10 @@ func switch_player_to_floor(target_floor: int, world_pos: Vector2) -> void:
 		# Una rampa o caída deja un offset visual; al cambiar de planta la
 		# geometría ya compensa esa altura y el offset debe volver a cero.
 		_player.set_visual_height_offset(0.0)
+		# La rampa pudo elevar el z del jugador para no quedar bajo el suelo
+		# translúcido de la planta superior; dentro de su nueva planta vuelve al
+		# orden normal de Y-sort.
+		_player.z_index = 0
 		if was_falling:
 			_player.set_movement_locked(false)
 

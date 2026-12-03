@@ -27,6 +27,9 @@ var current_vehicle: Vehicle = null
 ## `global_position`: la lógica de celdas y plantas sigue usando el plano.
 var _visual_height: float = 0.0
 var _movement_locked: bool = false
+## Permite fijar la dirección de mirada en pruebas y capturas sin depender del
+## ratón. En juego normal queda en cero y manda el cursor.
+var aim_override: Vector2 = Vector2.ZERO
 
 var _step_timer: float = 0.0
 var _nearby_interactables: Array[Interactable] = []
@@ -157,7 +160,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
-	var aim_dir: Vector2 = get_global_mouse_position() - global_position
+	var aim_dir: Vector2 = aim_override if not aim_override.is_zero_approx() else get_global_mouse_position() - global_position
 	if not aim_dir.is_zero_approx():
 		var target_angle: float = aim_dir.angle()
 		_vision.set_look_direction(aim_dir)

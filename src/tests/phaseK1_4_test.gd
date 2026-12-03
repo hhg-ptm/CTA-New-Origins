@@ -58,6 +58,17 @@ func _test_world_integration() -> void:
 	var house_inside := Vector2i(3, -3)
 	_check(floor_zero.room_grid.is_interior_world_cell(house_inside), "RoomGrid reconoce el interior de la casa real")
 	_check(not floor_zero.room_grid.is_interior_world_cell(Vector2i(0, 0)), "RoomGrid reconoce el exterior de la plaza")
+	# V3-R8: hueco de escalera en la planta superior (no una baldosa sobre los
+	# peldaños). El rellano de salida (2,-4) conserva suelo.
+	_check(
+		floor_one.ground_layer.get_cell_source_id(Vector2i(2, -3)) == -1
+			and floor_one.ground_layer.get_cell_source_id(Vector2i(2, -2)) == -1,
+		"La planta superior deja un hueco real sobre el tramo de escalera"
+	)
+	_check(
+		floor_one.ground_layer.get_cell_source_id(Vector2i(2, -4)) != -1,
+		"La celda de salida de la escalera conserva suelo como rellano"
+	)
 
 	var player: PlayerController = world.get_player()
 	var roof: TileMapLayer = floor_one.roof_layer
@@ -331,6 +342,25 @@ func _test_world_integration() -> void:
 		stairs_up.get_progress() > 0.25 and stairs_up.get_progress() < 0.85,
 		"El jugador avanza por el tramo intermedio de la rampa"
 	)
+	# V3-R8: peldaños con volumen real, no una baldosa plana.
+	_check(
+		stairs_up.get_visual_polygon_count() >= stairs_up.step_count * 3,
+		"La escalera construye huellas, contrahuellas y perfil lateral (polígonos=%d)" % stairs_up.get_visual_polygon_count()
+	)
+	_check(
+		stairs_up.get_visual_height_px() > IsoConfig.LEVEL_HEIGHT_PX,
+		"La escalera dibuja altura real de más de una planta (%.1f px)" % stairs_up.get_visual_height_px()
+	)
+	_check(
+		stairs_up.get_visual_root() != null and stairs_up.get_visual_root().z_index == 1500,
+		"Durante la subida la escalera se dibuja sobre el suelo que se revela"
+	)
+	_check(player.z_index == 2000, "Durante la subida el jugador se dibuja sobre la planta revelada")
+	# V3-R8: la planta superior aparece gradualmente, no de golpe.
+	_check(
+		floor_one.visible and floor_one.get_climb_reveal() > 0.05 and floor_one.get_climb_reveal() < 0.95,
+		"A media subida la planta superior se revela parcialmente (alpha=%.2f)" % floor_one.get_climb_reveal()
+	)
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -4)))
 	player.velocity = Vector2.ZERO
 	var exit_local: Vector2 = player.position
@@ -347,6 +377,10 @@ func _test_world_integration() -> void:
 	_check(
 		absf(player.get_visual_height_offset()) < 0.01,
 		"Al cambiar de planta la altura visual vuelve a cero (sin salto)"
+	)
+	_check(
+		player.z_index == 0 and stairs_up.get_visual_root().z_index == -1,
+		"Al terminar la subida jugador y escalera vuelven al orden normal de dibujo"
 	)
 	for _frame in range(6):
 		await get_tree().physics_frame
@@ -382,6 +416,18 @@ func _test_world_integration() -> void:
 		await get_tree().physics_frame
 	_check(player.current_floor == 1, "A mitad de la rampa de bajada el jugador sigue en planta 1")
 	_check(player.get_visual_height_offset() > 24.0, "La rampa de bajada desciende gradualmente")
+	_check(
+		is_equal_approx(floor_zero.get_climb_reveal(), 1.0),
+		"Al bajar, la planta inferior sigue completamente visible (sin fundido)"
+	)
+	# El hueco de la escalera no debe disparar la caída automática: la rampa
+	# sostiene al jugador mientras recorre el tramo.
+	for _frame in range(36):
+		await get_tree().physics_frame
+	_check(
+		player.current_floor == 1 and not manager.is_falling(),
+		"La escalera sostiene al jugador sobre el hueco (no cae al descender)"
+	)
 	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(2, -2)))
 	player.velocity = Vector2.ZERO
 	var down_exit_local: Vector2 = player.position
@@ -438,6 +484,63 @@ func _test_world_integration() -> void:
 	Input.action_release(&"move_left")
 	_check(walked_down, "Caminar por la rampa baja a planta 0 sin [E]")
 	_check(saw_descent_height, "Durante el recorrido real de bajada la altura desciende de forma progresiva")
+
+	# V3-R8: cono de visión y memoria visual (comportamiento tipo PZ, código
+	# propio): lo visto se recuerda unos segundos y después se apaga.
+	var perception: PerceptionSystem = world.get_node_or_null("Perception") as PerceptionSystem
+	_check(perception != null, "El mundo conecta el sistema de percepción y memoria")
+	if perception != null:
+		player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, 0)))
+		player.velocity = Vector2.ZERO
+		for _frame in range(3):
+			await get_tree().physics_frame
+		var look := Vector2(32.0, -16.0)
+		player.aim_override = look
+		for _frame in range(4):
+			await get_tree().process_frame
+		perception.force_update()
+		_check(perception.get_visible_cell_count() > 0, "El cono de visión revela celdas del mundo")
+		var player_cell: Vector2i = floor_zero.ground_layer.local_to_map(
+			floor_zero.ground_layer.to_local(player.global_position)
+		)
+		var target_cell: Vector2i = player_cell
+		var target_found: bool = false
+		for _y in range(player_cell.y - 5, player_cell.y + 6):
+			for _x in range(player_cell.x - 5, player_cell.x + 6):
+				var candidate := Vector2i(_x, _y)
+				if absi(candidate.x - player_cell.x) + absi(candidate.y - player_cell.y) < 3:
+					continue
+				if perception.get_cell_visibility(candidate) > 0.99:
+					target_cell = candidate
+					target_found = true
+					break
+			if target_found:
+				break
+		_check(target_found, "Hay celdas visibles fuera del radio de percepción cercana")
+		if target_found:
+			var old_hold: float = perception.memory_hold_seconds
+			var old_fade: float = perception.memory_fade_seconds
+			perception.memory_hold_seconds = 0.30
+			perception.memory_fade_seconds = 0.20
+			player.aim_override = -look
+			for _frame in range(4):
+				await get_tree().process_frame
+			perception.force_update()
+			await get_tree().create_timer(0.05).timeout
+			var remembered: float = perception.get_cell_visibility(target_cell)
+			_check(
+				remembered > 0.05 and remembered < 0.99,
+				"Al apartar la vista la celda queda en memoria (valor=%.2f)" % remembered
+			)
+			await get_tree().create_timer(0.65).timeout
+			perception.force_update()
+			_check(
+				perception.get_cell_visibility(target_cell) <= 0.01,
+				"La memoria se desvanece a negro tras unos segundos"
+			)
+			perception.memory_hold_seconds = old_hold
+			perception.memory_fade_seconds = old_fade
+		player.aim_override = Vector2.ZERO
 
 	world.call("set_edge_walls_enabled", true)
 	await get_tree().process_frame
