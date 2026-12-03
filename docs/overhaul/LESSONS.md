@@ -39,3 +39,10 @@
 - La visibilidad no puede decidirse por índice de planta de forma global: desde fuera deben verse todas las plantas y tejados; dentro de un edificio solo se oculta lo que está por encima del jugador, y solo si el edificio continúa en esa planta. Las casas vecinas se quedan intactas.
 - `set_active_floor` debe limitarse a tinte/colisión/cutaway. Mezclar visibilidad y reset de alfa ahí provoca que un cambio de planta despierte tejados que el jugador acababa de ocultar.
 - Las capturas de validación necesitan cámara determinista: `IsoCamera` recupera el zoom objetivo y aplica look-ahead; fijar `_target_zoom`, `offset`, desactivar suavizado y look-ahead antes de capturar.
+
+## Rampas y cutaway (K1.4-V3-R6)
+- Un suelo de planta superior "invisible" puede ser un problema de banda `z`, no de alfa: si el suelo de la planta N comparte z con los muros de N-1 (o queda por debajo), los muros de 192 px lo tapan. Asignar a cada planta una banda propia (`floor_index * 1000`) y dejar el contenido dentro de ella.
+- `input.get_vector` en isométrico se compensa dividiendo la componente vertical a la mitad; para recorrer una columna del mapa hay que pulsar la diagonal de pantalla (arriba+derecha o abajo+izquierda), no una sola flecha. La prueba de recorrido debe usar esa entrada real, no solo teleportes.
+- Al disparar el cambio de planta desde `_physics_process`, `body_exited` puede llegar antes y perder el cruce del extremo. Recuperar el solape con `overlaps_body()` cada frame y disparar por distancia al extremo evita el fallo intermitente.
+- El cambio de planta no debe saltar en el plano: pasar la posición global actual y dejar que `switch_player_to_floor` compense la altura de la planta hace que la posición local se conserve. Verificarlo comparando `player.position` antes/después, no solo el índice de planta.
+- No basta un radio adaptativo para el cutaway: fuera del edificio hay que poner `cutaway_enabled=false` de forma explícita. Si solo se reduce el radio, las paredes siguen fundiéndose en la calle.

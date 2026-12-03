@@ -16,6 +16,9 @@ var roof_layer: TileMapLayer
 var room_grid: RoomGrid
 var edge_collision_mode: bool = false
 var _is_active_floor: bool = false
+## El cutaway solo debe recortar muros cuando el jugador está dentro de un
+## edificio. Fuera de él las paredes se ven completas.
+var _cutaway_enabled: bool = false
 var room_grid_bounds: Rect2i = Rect2i()
 
 var _wall_shader_mat: ShaderMaterial
@@ -76,7 +79,6 @@ func setup_layers(tileset: TileSet, cutaway_shader: Shader) -> void:
 	# planta. El tejado debe quedar por encima de ellos pero por debajo del
 	# contenido de la planta siguiente: N*1000 + N*10 + 5.
 	roof_layer.z_index = floor_index * IsoConfig.FLOOR_Z_STRIDE + floor_index * IsoConfig.WALL_Z_STEP + IsoConfig.ROOF_Z_OFFSET
-	roof_layer.position.y = -FLOOR_HEIGHT_PX
 	# El tejado es el techo de ESTA planta: se dibuja una altura de planta por
 	# encima de su suelo, sobre la coronación de los muros (128x256). Si se deja
 	# a y=0 queda a la altura del suelo y tapa la habitación de la misma planta.
@@ -101,14 +103,28 @@ func set_active_floor(active_floor: int) -> void:
 
 	if walls_layer != null:
 		walls_layer.collision_enabled = is_current and not edge_collision_mode
-	if _wall_shader_mat != null:
-		_wall_shader_mat.set_shader_parameter("cutaway_enabled", is_current)
-
+	_sync_cutaway()
 	if y_sort_root != null:
 		for child: Node in y_sort_root.get_children():
 			if child is Interactable:
 				child.set_floor_active(is_current)
 	StartupProfiler.mark("floor_%d_setup_done" % floor_index)
+
+
+## Activa o desactiva el recorte de muros. FloorManager lo llama según si el
+## jugador está dentro del edificio ocupado; solo la planta activa lo aplica.
+func set_cutaway_enabled(enabled: bool) -> void:
+	_cutaway_enabled = enabled
+	_sync_cutaway()
+
+
+func is_cutaway_enabled() -> bool:
+	return _cutaway_enabled
+
+
+func _sync_cutaway() -> void:
+	if _wall_shader_mat != null:
+		_wall_shader_mat.set_shader_parameter("cutaway_enabled", _is_active_floor and _cutaway_enabled)
 
 
 ## Oculta el contenido de una planta concreta (suelo, paredes, muebles).

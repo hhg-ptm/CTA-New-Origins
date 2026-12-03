@@ -153,6 +153,12 @@ func _test_world_integration() -> void:
 	await get_tree().create_timer(0.3).timeout
 	_check(roof.modulate.a > 0.95, "Salir de la habitación restaura la opacidad del tejado (alpha=%.3f)" % roof.modulate.a)
 
+	var cutaway_mat: ShaderMaterial = floor_zero.get_wall_cutaway_material()
+	_check(
+		cutaway_mat != null and cutaway_mat.get_shader_parameter("cutaway_enabled") == false,
+		"Fuera del edificio el cutaway de muros está apagado"
+	)
+
 	# V3-R5: fuera del edificio se ve el edificio completo, incluida la planta
 	# superior y su tejado. El recorte se aplica solo dentro del edificio ocupado.
 	_check(is_equal_approx(floor_zero.roof_layer.position.y, -IsoConfig.LEVEL_HEIGHT_PX), "El tejado del bar corona sus muros (una planta)")
@@ -181,6 +187,10 @@ func _test_world_integration() -> void:
 		await get_tree().physics_frame
 	await get_tree().create_timer(0.1).timeout
 	_check(not floor_one.ground_layer.visible and not floor_one.y_sort_root.visible, "Dentro en planta baja se oculta la planta superior del edificio ocupado")
+	_check(
+		cutaway_mat.get_shader_parameter("cutaway_enabled") == true,
+		"Dentro del edificio el cutaway de muros se activa"
+	)
 
 	# Dentro del bar: la casa vecina conserva su planta superior y su tejado.
 	var bar_zone: InteriorZone = floor_zero.get_node("BarInteriorZone") as InteriorZone
@@ -275,6 +285,92 @@ func _test_world_integration() -> void:
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, 0)))
 	for _frame in range(3):
 		await get_tree().physics_frame
+
+	# V3-R6: las escaleras se recorren caminando, sin [E], y no teletransportan.
+	var stairs_up: StairsInteractable = floor_zero.get_node("YSortRoot/StairsUp") as StairsInteractable
+	var stairs_down: StairsInteractable = floor_one.get_node("YSortRoot/StairsDown") as StairsInteractable
+	_check(stairs_up != null and stairs_down != null, "El mundo de prueba conecta rampas físicas en ambas plantas")
+	manager.auto_fall_enabled = true
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -2)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	_check(player.current_floor == 0, "La rampa de subida arranca en planta 0")
+	stairs_up.interact(player)
+	await get_tree().physics_frame
+	_check(player.current_floor == 0, "Pulsar [E] en la rampa no teletransporta")
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -3)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	_check(player.current_floor == 0, "A mitad de rampa el jugador sigue en planta 0")
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -4)))
+	player.velocity = Vector2.ZERO
+	var exit_local: Vector2 = player.position
+	for _frame in range(3):
+		await get_tree().physics_frame
+	_check(
+		player.current_floor == 1 and manager.get_active_floor_index() == 1,
+		"Al llegar al extremo de la rampa se sube a planta 1"
+	)
+	_check(
+		player.position.distance_to(exit_local) < 1.0,
+		"El cambio de planta conserva la posición local (sin salto)"
+	)
+	for _frame in range(6):
+		await get_tree().physics_frame
+	_check(player.current_floor == 1, "El jugador no cae al pasar por el extremo de la rampa")
+	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(2, -3)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	_check(player.current_floor == 1, "A mitad de la rampa de bajada el jugador sigue en planta 1")
+	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(2, -2)))
+	player.velocity = Vector2.ZERO
+	var down_exit_local: Vector2 = player.position
+	for _frame in range(3):
+		await get_tree().physics_frame
+	_check(
+		player.current_floor == 0 and manager.get_active_floor_index() == 0,
+		"Al llegar al extremo de bajada se vuelve a planta 0"
+	)
+	_check(
+		player.position.distance_to(down_exit_local) < 1.0,
+		"La bajada conserva la posición local (sin salto)"
+	)
+
+	# Recorrido real: mantener la dirección de la rampa mueve al jugador con
+	# física normal y dispara el cambio de planta sin pulsar [E].
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -2)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	Input.action_press(&"move_up")
+	Input.action_press(&"move_right")
+	var walked_up: bool = false
+	for _frame in range(150):
+		await get_tree().physics_frame
+		if player.current_floor == 1:
+			walked_up = true
+			break
+	Input.action_release(&"move_up")
+	Input.action_release(&"move_right")
+	_check(walked_up, "Caminar por la rampa sube a planta 1 sin [E]")
+	player.global_position = floor_one.ground_layer.to_global(floor_one.ground_layer.map_to_local(Vector2i(2, -4)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	Input.action_press(&"move_down")
+	Input.action_press(&"move_left")
+	var walked_down: bool = false
+	for _frame in range(160):
+		await get_tree().physics_frame
+		if player.current_floor == 0:
+			walked_down = true
+			break
+	Input.action_release(&"move_down")
+	Input.action_release(&"move_left")
+	_check(walked_down, "Caminar por la rampa baja a planta 0 sin [E]")
 
 	world.call("set_edge_walls_enabled", true)
 	await get_tree().process_frame

@@ -126,6 +126,9 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 		if occupied != null and level.floor_index > _active_floor and level.room_grid != null:
 			hidden = _building_continues_on_floor(level, occupied)
 		level.set_floor_hidden(hidden)
+		# El recorte de muros solo se aplica dentro del edificio ocupado y en la
+		# planta activa. Fuera se ven las paredes completas.
+		level.set_cutaway_enabled(occupied != null and level.floor_index == _active_floor)
 
 
 ## ¿El edificio ocupado tiene contenido en esta planta superior? Se comprueba

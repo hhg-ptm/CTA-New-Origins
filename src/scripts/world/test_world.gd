@@ -309,19 +309,27 @@ func _build_two_story_house() -> void:
 	win1.position = _floor_1.ground_layer.map_to_local(Vector2i(4, max_y))
 	_floor_1.y_sort_root.add_child(win1)
 
-	# Stairs connecting Floor 0 <-> Floor 1 at (2, -4)
-	_floor_0.ground_layer.set_cell(Vector2i(2, -4), IsoTileSetFactory.SOURCE_ARCH, IsoTileSetFactory.TILE_STAIRS_UP)
+	# Rampa física de tres celdas: (2,-2) entrada -> (2,-4) salida. Se recorre
+	# caminando; al llegar al extremo cambia de planta sin pulsar [E].
+	var ramp_cells: Array[Vector2i] = [Vector2i(2, -2), Vector2i(2, -3), Vector2i(2, -4)]
+	for ramp_cell: Vector2i in ramp_cells:
+		_floor_0.ground_layer.set_cell(ramp_cell, IsoTileSetFactory.SOURCE_ARCH, IsoTileSetFactory.TILE_STAIRS_UP)
+		_floor_1.ground_layer.set_cell(ramp_cell, IsoTileSetFactory.SOURCE_ARCH, IsoTileSetFactory.TILE_STAIRS_DOWN)
+
 	var stairs_up: StairsInteractable = STAIRS_SCENE.instantiate() as StairsInteractable
+	stairs_up.name = "StairsUp"
 	stairs_up.floor_index = 0
 	stairs_up.target_floor = 1
-	stairs_up.position = _floor_0.ground_layer.map_to_local(Vector2i(2, -4))
+	stairs_up.position = _floor_0.ground_layer.map_to_local(Vector2i(2, -2))
+	stairs_up.exit_offset = _floor_0.ground_layer.map_to_local(Vector2i(2, -4)) - stairs_up.position
 	_floor_0.y_sort_root.add_child(stairs_up)
 
-	_floor_1.ground_layer.set_cell(Vector2i(2, -4), IsoTileSetFactory.SOURCE_ARCH, IsoTileSetFactory.TILE_STAIRS_DOWN)
 	var stairs_down: StairsInteractable = STAIRS_SCENE.instantiate() as StairsInteractable
+	stairs_down.name = "StairsDown"
 	stairs_down.floor_index = 1
 	stairs_down.target_floor = 0
 	stairs_down.position = _floor_1.ground_layer.map_to_local(Vector2i(2, -4))
+	stairs_down.exit_offset = _floor_1.ground_layer.map_to_local(Vector2i(2, -2)) - stairs_down.position
 	_floor_1.y_sort_root.add_child(stairs_down)
 
 	# InteriorZone for Floor 1 roof hiding
@@ -331,7 +339,7 @@ func _build_two_story_house() -> void:
 
 	# Procedural interior partitioning and furniture for both floors
 	var house_interior: Rect2i = Rect2i(min_x + 1, min_y + 1, (max_x - min_x) - 1, (max_y - min_y) - 1)
-	var reserved: Array[Vector2i] = [Vector2i(2, -4), Vector2i(3, -2), Vector2i(2, -3)]
+	var reserved: Array[Vector2i] = [Vector2i(2, -4), Vector2i(2, -3), Vector2i(2, -2), Vector2i(3, -2)]
 	InteriorGenerator.populate_floor(_floor_0, house_interior, InteriorGenerator.BuildingType.RESIDENTIAL, reserved, -1, _edge_grid)
 	InteriorGenerator.populate_floor(_floor_1, house_interior, InteriorGenerator.BuildingType.RESIDENTIAL, reserved, -1, _edge_grid)
 
