@@ -20,11 +20,20 @@ var _is_active_floor: bool = false
 ## edificio. Fuera de él las paredes se ven completas.
 var _cutaway_enabled: bool = false
 var room_grid_bounds: Rect2i = Rect2i()
-## Al subir una rampa, la planta de destino se revela poco a poco. 1 = normal.
+## Al subir o bajar una rampa, las plantas implicadas se funden poco a poco.
+## 1 = normal, 0 = invisible. Con `_climb_mask_enabled` el fundido se limita al
+## rectángulo de la vivienda para no borrar la calle de la planta 0.
 var _climb_reveal: float = 1.0
+var _climb_mask_enabled: bool = false
+var _climb_footprint: Rect2i = Rect2i()
 var _floor_tint: Color = Color.WHITE
 
 var _wall_shader_mat: ShaderMaterial
+var _ground_shader_mat: ShaderMaterial
+var _macro_noise: FastNoiseLite
+## Alfa original de cada mueble/puerta que participa en el fundido con máscara.
+## Se restaura al terminar para no dejar objetos translúcidos.
+var _masked_base_alpha: Dictionary = {}
 
 
 func _init(p_floor_index: int = 0) -> void:
@@ -43,20 +52,20 @@ func setup_layers(tileset: TileSet, cutaway_shader: Shader) -> void:
 	# muros/tejado de N-1, no debajo de ellos.
 	ground_layer.z_index = floor_index * IsoConfig.FLOOR_Z_STRIDE - 1
 	var macro_shader: Shader = load("res://shaders/ground_macro.gdshader") as Shader
-	if macro_shader != null and VisualDebug.macro_enabled:
-		var mat: ShaderMaterial = ShaderMaterial.new()
-		mat.shader = macro_shader
-		var noise: FastNoiseLite = FastNoiseLite.new()
-		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-		noise.frequency = 0.02
+	if macro_shader != null:
+		_ground_shader_mat = ShaderMaterial.new()
+		_ground_shader_mat.shader = macro_shader
+		_macro_noise = FastNoiseLite.new()
+		_macro_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+		_macro_noise.frequency = 0.02
 		var noise_tex: NoiseTexture2D = NoiseTexture2D.new()
-		noise_tex.noise = noise
+		noise_tex.noise = _macro_noise
 		noise_tex.seamless = true
 		noise_tex.width = 256
 		noise_tex.height = 256
-		mat.set_shader_parameter("macro_noise", noise_tex)
-		mat.set_shader_parameter("macro_strength", 0.08)
-		ground_layer.material = mat
+		_ground_shader_mat.set_shader_parameter("macro_noise", noise_tex)
+		_ground_shader_mat.set_shader_parameter("macro_strength", 0.08 if VisualDebug.macro_enabled else 0.0)
+		ground_layer.material = _ground_shader_mat
 	add_child(ground_layer)
 
 	y_sort_root = Node2D.new()
@@ -87,6 +96,7 @@ func setup_layers(tileset: TileSet, cutaway_shader: Shader) -> void:
 	# a y=0 queda a la altura del suelo y tapa la habitación de la misma planta.
 	roof_layer.position.y = -FLOOR_HEIGHT_PX
 	add_child(roof_layer)
+	_apply_climb_shader_params()
 
 
 func set_active_floor(active_floor: int) -> void:
@@ -111,24 +121,122 @@ func set_active_floor(active_floor: int) -> void:
 	StartupProfiler.mark("floor_%d_setup_done" % floor_index)
 
 
-## Revela la planta de destino de una rampa de forma progresiva: 0 = oculta,
-## 1 = completamente visible. No toca el tejado, que lo gestiona InteriorZone.
+## Revela una planta completa (sin máscara) de forma progresiva: 0 = oculta,
+## 1 = completamente visible. Se usa al documentar el fundido y como estado
+## neutro; el tránsito real entre plantas usa `set_climb_transition`.
 func set_climb_reveal(value: float) -> void:
 	_climb_reveal = clampf(value, 0.0, 1.0)
+	_climb_mask_enabled = false
+	_climb_footprint = Rect2i()
 	_apply_floor_modulate()
+	_apply_climb_shader_params()
+
+
+## Funde solo la parte de la planta que pertenece a la vivienda indicada. Así
+## la calle y las casas vecinas de la planta 0 siguen visibles mientras la
+## planta baja aparece o desaparece durante el tránsito por la escalera.
+func set_climb_transition(value: float, footprint: Rect2i) -> void:
+	_climb_reveal = clampf(value, 0.0, 1.0)
+	_climb_footprint = footprint
+	_climb_mask_enabled = footprint.size.x > 0 and footprint.size.y > 0
+	_apply_floor_modulate()
+	_apply_climb_shader_params()
 
 
 func get_climb_reveal() -> float:
 	return _climb_reveal
 
 
+func is_climb_mask_enabled() -> bool:
+	return _climb_mask_enabled
+
+
+func get_climb_footprint() -> Rect2i:
+	return _climb_footprint
+
+
 func _apply_floor_modulate() -> void:
 	var tint: Color = _floor_tint
-	tint.a *= _climb_reveal
 	if ground_layer != null:
-		ground_layer.modulate = tint
-	if y_sort_root != null:
-		y_sort_root.modulate = tint
+		# El alfa del suelo lo controla el shader (con o sin máscara).
+		ground_layer.modulate = Color(tint.r, tint.g, tint.b, 1.0)
+	if y_sort_root == null:
+		return
+	if _climb_mask_enabled:
+		# El YSortRoot contiene al jugador, la escalera y también vecinos de la
+		# calle. No se puede atenuar el nodo entero: se funde cada mueble/puerta
+		# cuya celda cae dentro de la vivienda y se deja intacto el resto.
+		y_sort_root.modulate = Color(tint.r, tint.g, tint.b, 1.0)
+		_apply_masked_content_alpha(_climb_reveal)
+	else:
+		# Al salir del modo máscara se recuperan los alfas originales antes de
+		# aplicar el fundido global (si lo hubiera).
+		_restore_masked_content_alpha()
+		y_sort_root.modulate = Color(tint.r, tint.g, tint.b, tint.a * _climb_reveal)
+
+
+## Funde solo los objetos cuya base está dentro de la huella de la vivienda.
+## El jugador y la escalera quedan fuera del fundido para que el tránsito sea
+## legible; los muros usan el shader con la misma máscara.
+func _apply_masked_content_alpha(alpha: float) -> void:
+	var clamped: float = clampf(alpha, 0.0, 1.0)
+	for child: Node in y_sort_root.get_children():
+		if not _is_maskable_content(child):
+			continue
+		var item: CanvasItem = child as CanvasItem
+		if item == null:
+			continue
+		var key: int = child.get_instance_id()
+		if not _masked_base_alpha.has(key):
+			_masked_base_alpha[key] = item.modulate.a
+		item.modulate.a = float(_masked_base_alpha[key]) * clamped
+
+
+func _restore_masked_content_alpha() -> void:
+	if _masked_base_alpha.is_empty():
+		return
+	for child: Node in y_sort_root.get_children():
+		var key: int = child.get_instance_id()
+		if not _masked_base_alpha.has(key):
+			continue
+		var item: CanvasItem = child as CanvasItem
+		if item != null:
+			item.modulate.a = float(_masked_base_alpha[key])
+	_masked_base_alpha.clear()
+
+
+## ¿Es un objeto de interior que debe fundirse con la planta? Se excluyen el
+## jugador, la escalera y las capas de muro (su alfa lo lleva el shader).
+func _is_maskable_content(child: Node) -> bool:
+	if child is PlayerController or child is StairsInteractable:
+		return false
+	if child.name == &"WallsLayer" or child.name == &"WallsN" or child.name == &"WallsW":
+		return false
+	var node2d: Node2D = child as Node2D
+	if node2d == null or not (child is CanvasItem) or ground_layer == null:
+		return false
+	var cell: Vector2i = ground_layer.local_to_map(node2d.position)
+	return _climb_footprint.has_point(cell)
+
+
+func _apply_climb_shader_params() -> void:
+	var mask_enabled: bool = _climb_mask_enabled and ground_layer != null
+	var min_corner: Vector2 = Vector2(_climb_footprint.position)
+	var max_corner: Vector2 = Vector2(_climb_footprint.end)
+	var map_origin: Vector2 = Vector2.ZERO
+	if ground_layer != null:
+		map_origin = ground_layer.to_global(Vector2.ZERO)
+	for mat_value: Variant in [_ground_shader_mat, _wall_shader_mat]:
+		var mat: ShaderMaterial = mat_value as ShaderMaterial
+		if mat == null:
+			continue
+		mat.set_shader_parameter("climb_reveal", _climb_reveal)
+		mat.set_shader_parameter("climb_mask_enabled", mask_enabled)
+		mat.set_shader_parameter("climb_min", min_corner)
+		mat.set_shader_parameter("climb_max", max_corner)
+		mat.set_shader_parameter("climb_map_origin", map_origin)
+		mat.set_shader_parameter("climb_half_w", IsoConfig.HALF_W)
+		mat.set_shader_parameter("climb_half_h", IsoConfig.HALF_H)
 
 
 ## Activa o desactiva el recorte de muros. FloorManager lo llama según si el
@@ -198,21 +306,21 @@ func get_wall_cutaway_material() -> ShaderMaterial:
 func set_macro_enabled(enabled: bool) -> void:
 	if ground_layer == null:
 		return
-	if enabled:
+	if _ground_shader_mat == null:
 		var macro_shader: Shader = load("res://shaders/ground_macro.gdshader") as Shader
-		if macro_shader != null:
-			var mat: ShaderMaterial = ShaderMaterial.new()
-			mat.shader = macro_shader
-			var noise: FastNoiseLite = FastNoiseLite.new()
-			noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-			noise.frequency = 0.02
-			var noise_tex: NoiseTexture2D = NoiseTexture2D.new()
-			noise_tex.noise = noise
-			noise_tex.seamless = true
-			noise_tex.width = 256
-			noise_tex.height = 256
-			mat.set_shader_parameter("macro_noise", noise_tex)
-			mat.set_shader_parameter("macro_strength", 0.08)
-			ground_layer.material = mat
-	else:
-		ground_layer.material = null
+		if macro_shader == null:
+			return
+		_ground_shader_mat = ShaderMaterial.new()
+		_ground_shader_mat.shader = macro_shader
+		_macro_noise = FastNoiseLite.new()
+		_macro_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+		_macro_noise.frequency = 0.02
+		var noise_tex: NoiseTexture2D = NoiseTexture2D.new()
+		noise_tex.noise = _macro_noise
+		noise_tex.seamless = true
+		noise_tex.width = 256
+		noise_tex.height = 256
+		_ground_shader_mat.set_shader_parameter("macro_noise", noise_tex)
+		ground_layer.material = _ground_shader_mat
+	_ground_shader_mat.set_shader_parameter("macro_strength", 0.08 if enabled else 0.0)
+	_apply_climb_shader_params()

@@ -19,8 +19,14 @@ const DARKNESS_SHADER: Shader = preload("res://shaders/perception_darkness.gdsha
 @export var memory_fade_seconds: float = 1.8
 ## Brillo relativo de una celda recordada (1 = visible, 0 = negro).
 @export var memory_level: float = 0.42
-## Oscurecimiento máximo de una celda nunca vista.
-@export var unseen_darkness: float = 0.88
+## Oscurecimiento del velo durante el día. Muy bajo: PZ no borra el mundo de
+## día; el cono apenas matiza lo que queda fuera de la vista.
+@export var day_darkness: float = 0.10
+## Oscurecimiento máximo del velo de noche. Tampoco llega a negro: el mundo
+## sigue legible, como en las capturas nocturnas de PZ.
+@export var night_darkness: float = 0.50
+## Radio del círculo suave que siempre se ve alrededor del personaje.
+@export var near_awareness_px: float = 110.0
 ## Cada cuánto se recalcula el cono y la máscara.
 @export var update_interval: float = 0.10
 ## Radio inicial ya conocido alrededor del jugador, para no arrancar a ciegas.
@@ -47,13 +53,18 @@ var _visible_now: Dictionary = {}
 var _elapsed: float = 0.0
 var _ready_for_updates: bool = false
 var _last_visible_count: int = 0
+var _day_night: CanvasModulate
+var _effective_darkness: float = 0.10
 
 
 func _ready() -> void:
 	z_index = 4000
 	_material = ShaderMaterial.new()
 	_material.shader = DARKNESS_SHADER
-	_material.set_shader_parameter("unseen_darkness", unseen_darkness)
+	_material.set_shader_parameter("unseen_darkness", _effective_darkness)
+	_material.set_shader_parameter("near_radius", near_awareness_px)
+	_day_night = get_tree().get_first_node_in_group(&"day_night_cycle") as CanvasModulate
+	refresh_ambient_darkness()
 
 
 ## Conecta el sistema al jugador y calcula la rejilla que cubre las plantas.
@@ -87,7 +98,8 @@ func setup(player: PlayerController, floor_manager: FloorManager) -> void:
 	_material.set_shader_parameter("grid_size", Vector2(_grid_size))
 	_material.set_shader_parameter("half_tile_w", IsoConfig.HALF_W)
 	_material.set_shader_parameter("half_tile_h", IsoConfig.HALF_H)
-	_material.set_shader_parameter("unseen_darkness", unseen_darkness)
+	_material.set_shader_parameter("near_radius", near_awareness_px)
+	refresh_ambient_darkness()
 	_build_overlay()
 	_seed_circle(_player.global_position, spawn_reveal_radius)
 	_ready_for_updates = true
@@ -119,6 +131,7 @@ func _build_overlay() -> void:
 func _process(delta: float) -> void:
 	if not _ready_for_updates or _player == null:
 		return
+	refresh_ambient_darkness()
 	_elapsed += delta
 	if _elapsed < update_interval:
 		return
@@ -126,9 +139,29 @@ func _process(delta: float) -> void:
 	_update_perception()
 
 
+## Ajusta la fuerza del velo a la luz ambiental real (día/noche). Así el mundo
+## se ve de día y la visión solo oscurece de verdad cuando cae la noche, igual
+## que la referencia de Project Zomboid, en vez de parecer noche a las 8:00.
+func refresh_ambient_darkness() -> void:
+	if _material == null:
+		return
+	if _day_night == null:
+		_day_night = get_tree().get_first_node_in_group(&"day_night_cycle") as CanvasModulate
+	var luminance: float = 1.0
+	if _day_night != null:
+		luminance = _day_night.color.r * 0.2126 + _day_night.color.g * 0.7152 + _day_night.color.b * 0.0722
+	var night_factor: float = smoothstep(0.15, 0.85, clampf(1.0 - luminance, 0.0, 1.0))
+	_effective_darkness = lerpf(day_darkness, night_darkness, night_factor)
+	_material.set_shader_parameter("unseen_darkness", _effective_darkness)
+	_material.set_shader_parameter("near_radius", near_awareness_px)
+	if _player != null:
+		_material.set_shader_parameter("player_world", _player.global_position)
+
+
 ## Recalcula el cono y refresca la máscara inmediatamente (pruebas/capturas).
 func force_update() -> void:
 	if _ready_for_updates and _player != null:
+		refresh_ambient_darkness()
 		_update_perception()
 
 
@@ -166,6 +199,7 @@ func _update_perception() -> void:
 			_visible_now[cell] = true
 			visible_count += 1
 	_last_visible_count = visible_count
+	_material.set_shader_parameter("player_world", _player.global_position)
 	_render_mask(now)
 
 
@@ -253,4 +287,8 @@ func get_grid_size() -> Vector2i:
 
 
 func get_memory_darkness() -> float:
-	return unseen_darkness
+	return _effective_darkness
+
+
+func get_effective_darkness() -> float:
+	return _effective_darkness

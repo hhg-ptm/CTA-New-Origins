@@ -6,6 +6,7 @@ var _gradient: Gradient
 
 
 func _ready() -> void:
+	add_to_group(&"day_night_cycle")
 	_build_default_gradient()
 	_update_color()
 

@@ -3,7 +3,10 @@ extends Node2D
 ## juego: instancia el mundo de prueba, coloca al jugador en una celda, elige
 ## planta y guarda un PNG. Variables de entorno:
 ##   CAPTURE_PATH, CAPTURE_CELL="x,y", CAPTURE_FLOOR, CAPTURE_ZOOM,
-##   CAPTURE_FRAMES, CAPTURE_LEGACY=1, CAPTURE_HIDE_ROOF=1, CAPTURE_NO_WALLS=1
+##   CAPTURE_FRAMES, CAPTURE_LEGACY=1, CAPTURE_HIDE_ROOF=1, CAPTURE_NO_WALLS=1,
+##   CAPTURE_HOUR=0..23, CAPTURE_MAIN=1, CAPTURE_NO_PERCEPTION=1,
+##   CAPTURE_RAMP_ENTRY="x,y", CAPTURE_RAMP_PROGRESS=0..1,
+##   CAPTURE_REVEAL=0..1, CAPTURE_REVEAL_FLOOR=0|1
 
 const WORLD_SCENE: PackedScene = preload("res://scenes/world/test_world.tscn")
 const MAIN_SCENE: PackedScene = preload("res://scenes/main/main.tscn")
@@ -31,6 +34,11 @@ func _ready() -> void:
 	var player: PlayerController = world.get_player() as PlayerController
 	var floor_zero: FloorLevel = world.get("_floor_0") as FloorLevel
 	var floor_one: FloorLevel = world.get("_floor_1") as FloorLevel
+	# Hora determinista para comparar día y noche con la misma cámara.
+	var hour_env: String = OS.get_environment("CAPTURE_HOUR")
+	if hour_env != "":
+		GameTime.hour = clampi(int(hour_env), 0, 23)
+		GameTime.minute = 0
 	var cell := Vector2i(3, -8)
 	if OS.get_environment("CAPTURE_CELL") != "":
 		var parts: PackedStringArray = OS.get_environment("CAPTURE_CELL").split(",")
@@ -90,23 +98,36 @@ func _ready() -> void:
 
 	var stairs_up: StairsInteractable = floor_zero.y_sort_root.get_node_or_null("StairsUp") as StairsInteractable
 	# Posición exacta dentro del tramo para documentar la revelación gradual.
+	var stairs_down: StairsInteractable = floor_one.y_sort_root.get_node_or_null("StairsDown") as StairsInteractable
 	var ramp_progress_env: String = OS.get_environment("CAPTURE_RAMP_PROGRESS")
-	if ramp_progress_env != "" and stairs_up != null and ramp_entry != "":
-		var t: float = clampf(float(ramp_progress_env), 0.0, 0.95)
-		var entry_pos: Vector2 = floor_ref.ground_layer.to_global(
-			floor_ref.ground_layer.map_to_local(Vector2i(2, -2))
-		)
-		player.global_position = entry_pos + stairs_up.exit_offset * t
-		player.velocity = Vector2.ZERO
-		for _i in range(6):
-			await get_tree().physics_frame
-	# Aísla la revelación de la planta superior: misma cámara, mismo punto del
-	# tramo, solo cambia el alfa. Útil para documentar el degradado.
+	if ramp_progress_env != "" and ramp_entry != "":
+		var ramp_stairs: StairsInteractable = stairs_up if target_floor == 0 else stairs_down
+		if ramp_stairs != null:
+			var t: float = clampf(float(ramp_progress_env), 0.0, 0.95)
+			var entry_cell := Vector2i(2, -2) if target_floor == 0 else Vector2i(2, -4)
+			var entry_pos: Vector2 = floor_ref.ground_layer.to_global(
+				floor_ref.ground_layer.map_to_local(entry_cell)
+			)
+			player.global_position = entry_pos + ramp_stairs.exit_offset * t
+			player.velocity = Vector2.ZERO
+			for _i in range(6):
+				await get_tree().physics_frame
+	# Aísla el fundido de una planta: misma cámara y mismo punto del tramo,
+	# cambiando solo el alfa. Con CAPTURE_REVEAL_FLOOR=0 se documenta también
+	# la planta baja, limitada a la vivienda.
 	var reveal_env: String = OS.get_environment("CAPTURE_REVEAL")
 	if reveal_env != "":
 		manager.set_process(false)
-		floor_one.set_floor_hidden(false)
-		floor_one.set_climb_reveal(clampf(float(reveal_env), 0.0, 1.0))
+		var reveal_value: float = clampf(float(reveal_env), 0.0, 1.0)
+		var reveal_floor: int = int(OS.get_environment("CAPTURE_REVEAL_FLOOR")) if OS.get_environment("CAPTURE_REVEAL_FLOOR") != "" else 1
+		if reveal_floor == 0:
+			var house_zone: InteriorZone = floor_zero.get_node_or_null("HouseGroundZone") as InteriorZone
+			var footprint: Rect2i = house_zone.footprint if house_zone != null else Rect2i()
+			floor_zero.set_floor_hidden(false)
+			floor_zero.set_climb_transition(reveal_value, footprint)
+		else:
+			floor_one.set_floor_hidden(false)
+			floor_one.set_climb_reveal(reveal_value)
 		for _i in range(4):
 			await get_tree().process_frame
 	if stairs_up != null:
@@ -115,12 +136,26 @@ func _ready() -> void:
 			stairs_up.get_progress(), player.get_visual_height_offset(),
 			floor_one.get_climb_reveal()
 		])
-	var stairs_down: StairsInteractable = floor_one.y_sort_root.get_node_or_null("StairsDown") as StairsInteractable
 	if stairs_down != null and stairs_down.get_visual_root() != null:
 		var vr: Node2D = stairs_down.get_visual_root()
 		print("[CaptureV3] down polys=%d z=%d root_z=%d pos=%s visible=%s" % [
 			stairs_down.get_visual_polygon_count(), vr.z_index,
 			floor_one.y_sort_root.z_index, str(vr.global_position), str(vr.visible)
+		])
+	var perception_cap: PerceptionSystem = world.get_node_or_null("Perception") as PerceptionSystem
+	var day_night_cap: CanvasModulate = world.get_node_or_null("DayNightCycle") as CanvasModulate
+	if day_night_cap != null:
+		day_night_cap.call("_update_color")
+		print("[CaptureV3] hour=%d progress=%.3f processing=%s color=%s" % [
+			GameTime.hour, GameTime.get_day_progress(), str(day_night_cap.is_processing()),
+			str(day_night_cap.color)
+		])
+	if perception_cap != null:
+		perception_cap.refresh_ambient_darkness()
+		print("[CaptureV3] darkness=%.3f day=%.2f night=%.2f f0_reveal=%.2f f0_mask=%s f1_reveal=%.2f" % [
+			perception_cap.get_effective_darkness(), perception_cap.day_darkness,
+			perception_cap.night_darkness, floor_zero.get_climb_reveal(),
+			str(floor_zero.is_climb_mask_enabled()), floor_one.get_climb_reveal()
 		])
 
 	var camera: Camera2D = get_viewport().get_camera_2d()

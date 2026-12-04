@@ -17,8 +17,10 @@ var _active_floor: int = 0
 var _player: PlayerController
 var _cutaway_signature: int = -2147483648
 var _is_player_indoors: bool = false
-## Planta que se está revelando al subir una rampa (-1 si no hay ninguna).
+## Plantas que participan en el tránsito de la escalera (-1 si no hay ninguna).
+## `_climb_target` es la que entra; `_climb_source` la que sale.
 var _climb_target: int = -1
+var _climb_source: int = -1
 
 var _falling: bool = false
 var _fall_from_floor: int = 0
@@ -178,41 +180,92 @@ func _finish_fall() -> void:
 		health.apply_damage(BodyHealth.Part.RIGHT_LEG, dmg, injury)
 
 
-## Al subir por una rampa, la planta de destino se muestra de forma gradual
-## conforme sube la altura visual. Al bajar no hace falta: la planta inferior ya
-## está visible. El techo/tejado no se toca aquí (lo gestiona InteriorZone).
+## Durante el tránsito por la escalera se funden las dos plantas implicadas:
+## la que se deja y la que se entra. Al subir, la superior aparece; al bajar,
+## la inferior. El fundido de la planta 0 se limita al rectángulo de la
+## vivienda para que la calle y las casas vecinas sigan visibles.
 func _update_climb_reveal() -> void:
 	var target: int = -1
+	var source: int = -1
 	var reveal: float = 1.0
+	var footprint: Rect2i = Rect2i()
 	if _player != null and not _falling:
 		var h: float = _player.get_visual_height_offset()
-		# Solo al subir hay una planta nueva que revelar. Al bajar, la planta
-		# inferior ya está visible: atenuarla la volvería translúcida sin motivo.
-		if h < -1.0:
-			target = _active_floor + 1
+		if absf(h) > 1.0:
+			var progress: float = clampf(absf(h) / IsoConfig.LEVEL_HEIGHT_PX, 0.0, 1.0)
+			source = _active_floor
+			target = _active_floor + 1 if h < 0.0 else _active_floor - 1
 			if not _floors.has(target):
 				target = -1
+				source = -1
 			else:
-				var t: float = clampf(-h / IsoConfig.LEVEL_HEIGHT_PX, 0.0, 1.0)
 				# Aparición tardía: al principio se ve sobre todo la escalera;
-				# cerca del final la planta superior ya está completa.
-				reveal = smoothstep(0.12, 1.0, t)
-	if target == -1 and _climb_target == -1:
+				# cerca del final la planta nueva ya está completa.
+				reveal = smoothstep(0.12, 1.0, progress)
+				var zone: InteriorZone = _get_zone_at_player()
+				if zone != null:
+					footprint = zone.footprint
+				else:
+					# Salvaguarda: sin zona interior no se puede fundir la planta
+					# entera (la calle de la planta 0 desaparecería). Se limita a
+					# un rectángulo alrededor del jugador.
+					footprint = _fallback_footprint()
+	if target == -1:
+		if _climb_target != -1 or _climb_source != -1:
+			_reset_climb_reveal(_climb_target)
+			_reset_climb_reveal(_climb_source)
+		_climb_target = -1
+		_climb_source = -1
 		return
-	if target != _climb_target and _climb_target != -1:
-		var previous: FloorLevel = _floors.get(_climb_target, null)
-		if previous != null:
-			previous.set_climb_reveal(1.0)
+	if target != _climb_target or source != _climb_source:
 		_climb_target = target
+		_climb_source = source
 		_refresh_interior_visibility(true)
-	elif target != _climb_target:
-		_climb_target = target
-		_refresh_interior_visibility(true)
-	if _climb_target != -1:
-		var level: FloorLevel = _floors.get(_climb_target, null)
-		if level != null:
-			level.set_floor_hidden(false)
-			level.set_climb_reveal(reveal)
+	var destination: FloorLevel = _floors.get(target, null)
+	if destination != null:
+		destination.set_floor_hidden(false)
+		destination.set_climb_transition(reveal, footprint)
+	var origin: FloorLevel = _floors.get(source, null)
+	if origin != null:
+		origin.set_climb_transition(1.0 - reveal, footprint)
+
+
+func _reset_climb_reveal(floor_index: int) -> void:
+	if floor_index == -1:
+		return
+	var level: FloorLevel = _floors.get(floor_index, null)
+	if level != null:
+		level.set_climb_reveal(1.0)
+
+
+## Rectángulo de emergencia cuando la escalera no está dentro de una zona
+## interior conocida: evita fundir toda la capa de suelo (calle incluida).
+func _fallback_footprint() -> Rect2i:
+	if _player == null:
+		return Rect2i()
+	var level: FloorLevel = _floors.get(_active_floor, null)
+	if level == null or level.ground_layer == null:
+		return Rect2i()
+	var cell: Vector2i = level.ground_layer.local_to_map(
+		level.ground_layer.to_local(_player.global_position)
+	)
+	return Rect2i(cell - Vector2i(4, 4), Vector2i(9, 9))
+
+
+## Zona interior de la planta activa que contiene al jugador. Se usa para
+## limitar el fundido a la vivienda aunque la zona aún no esté "ocupada" en el
+## fotograma exacto del tránsito.
+func _get_zone_at_player() -> InteriorZone:
+	if _player == null:
+		return null
+	for node: Node in get_tree().get_nodes_in_group(&"interior_zones"):
+		var zone: InteriorZone = node as InteriorZone
+		if zone == null or zone.floor_index != _active_floor or zone.ground_layer == null:
+			continue
+		var cell: Vector2i = zone.ground_layer.local_to_map(zone.ground_layer.to_local(_player.global_position))
+		if zone.footprint.has_point(cell):
+			return zone
+	return null
 
 
 ## Decide qué plantas se ven. Fuera de cualquier edificio se ven todas (la
@@ -279,13 +332,18 @@ func switch_player_to_floor(target_floor: int, world_pos: Vector2) -> void:
 		push_warning("FloorManager: Target floor %d does not exist." % target_floor)
 		return
 
-	# La rampa termina aquí: la planta que se estaba revelando vuelve a su
+	# La rampa termina aquí: las plantas que se estaban fundiendo vuelven a su
 	# opacidad normal antes de recalcular la visibilidad de la nueva planta.
 	if _climb_target != -1:
 		var previous_reveal: FloorLevel = _floors.get(_climb_target, null)
 		if previous_reveal != null:
 			previous_reveal.set_climb_reveal(1.0)
-		_climb_target = -1
+	if _climb_source != -1:
+		var source_reveal: FloorLevel = _floors.get(_climb_source, null)
+		if source_reveal != null:
+			source_reveal.set_climb_reveal(1.0)
+	_climb_target = -1
+	_climb_source = -1
 
 	var was_falling: bool = _falling
 	_falling = false

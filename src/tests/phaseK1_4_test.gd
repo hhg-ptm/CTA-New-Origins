@@ -335,6 +335,10 @@ func _test_world_integration() -> void:
 	player.velocity = Vector2.ZERO
 	for _frame in range(4):
 		await get_tree().physics_frame
+	# Dejar correr al menos un `_process` completo: la revelación se calcula ahí
+	# y no debe depender del orden entre física y proceso.
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var ascend_height: float = player.get_visual_height_offset()
 	_check(player.current_floor == 0, "A mitad de rampa el jugador sigue en planta 0")
 	_check(ascend_height < -24.0, "La rampa sube gradualmente (altura visual negativa)")
@@ -360,6 +364,42 @@ func _test_world_integration() -> void:
 	_check(
 		floor_one.visible and floor_one.get_climb_reveal() > 0.05 and floor_one.get_climb_reveal() < 0.95,
 		"A media subida la planta superior se revela parcialmente (alpha=%.2f)" % floor_one.get_climb_reveal()
+	)
+	# V3-R9: la planta que se deja también se funde, pero solo la vivienda.
+	_check(
+		floor_zero.get_climb_reveal() > 0.05 and floor_zero.get_climb_reveal() < 0.95,
+		"A media subida la planta baja también se funde (alpha=%.2f)" % floor_zero.get_climb_reveal()
+	)
+	_check(
+		floor_zero.is_climb_mask_enabled() and floor_zero.get_climb_footprint().has_point(Vector2i(2, -3)),
+		"El fundido de la planta baja se limita a la vivienda (calle intacta)"
+	)
+	# V3-R9: el mobiliario de dentro también se funde; lo de la calle no.
+	var inside_alpha: float = -1.0
+	var outside_alpha: float = -1.0
+	var footprint: Rect2i = floor_zero.get_climb_footprint()
+	for child: Node in floor_zero.y_sort_root.get_children():
+		if child is PlayerController or child is StairsInteractable:
+			continue
+		if child.name == &"WallsLayer" or child.name == &"WallsN" or child.name == &"WallsW":
+			continue
+		var node2d: Node2D = child as Node2D
+		var item: CanvasItem = child as CanvasItem
+		if node2d == null or item == null:
+			continue
+		var cell: Vector2i = floor_zero.ground_layer.local_to_map(node2d.position)
+		if footprint.has_point(cell):
+			if inside_alpha < 0.0:
+				inside_alpha = item.modulate.a
+		elif outside_alpha < 0.0:
+			outside_alpha = item.modulate.a
+	_check(
+		inside_alpha >= 0.0 and inside_alpha < 0.95,
+		"El mobiliario de la vivienda también se funde con la planta (alpha=%.2f)" % inside_alpha
+	)
+	_check(
+		outside_alpha < 0.0 or outside_alpha > 0.95,
+		"El mobiliario y objetos de la calle quedan intactos (alpha=%.2f)" % outside_alpha
 	)
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -4)))
 	player.velocity = Vector2.ZERO
@@ -414,11 +454,21 @@ func _test_world_integration() -> void:
 	player.velocity = Vector2.ZERO
 	for _frame in range(4):
 		await get_tree().physics_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_check(player.current_floor == 1, "A mitad de la rampa de bajada el jugador sigue en planta 1")
 	_check(player.get_visual_height_offset() > 24.0, "La rampa de bajada desciende gradualmente")
 	_check(
-		is_equal_approx(floor_zero.get_climb_reveal(), 1.0),
-		"Al bajar, la planta inferior sigue completamente visible (sin fundido)"
+		floor_zero.get_climb_reveal() > 0.05 and floor_zero.get_climb_reveal() < 0.95,
+		"Al bajar, la planta inferior aparece gradualmente (alpha=%.2f)" % floor_zero.get_climb_reveal()
+	)
+	_check(
+		floor_one.get_climb_reveal() > 0.05 and floor_one.get_climb_reveal() < 0.95,
+		"Al bajar, la planta superior también se funde (alpha=%.2f)" % floor_one.get_climb_reveal()
+	)
+	_check(
+		floor_zero.is_climb_mask_enabled() and floor_zero.get_climb_footprint().has_point(Vector2i(2, -3)),
+		"El fundido de bajada también se limita a la vivienda"
 	)
 	# El hueco de la escalera no debe disparar la caída automática: la rampa
 	# sostiene al jugador mientras recorre el tramo.
@@ -433,6 +483,8 @@ func _test_world_integration() -> void:
 	var down_exit_local: Vector2 = player.position
 	for _frame in range(4):
 		await get_tree().physics_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_check(
 		player.current_floor == 0 and manager.get_active_floor_index() == 0,
 		"Al llegar al extremo de bajada se vuelve a planta 0"
@@ -444,6 +496,11 @@ func _test_world_integration() -> void:
 	_check(
 		absf(player.get_visual_height_offset()) < 0.01,
 		"Al terminar la bajada la altura visual vuelve a cero"
+	)
+	_check(
+		is_equal_approx(floor_zero.get_climb_reveal(), 1.0)
+		and is_equal_approx(floor_one.get_climb_reveal(), 1.0),
+		"Al terminar la bajada ambas plantas vuelven a opacas (sin fundido residual)"
 	)
 
 	# Recorrido real: mantener la dirección de la rampa mueve al jugador con
@@ -490,6 +547,28 @@ func _test_world_integration() -> void:
 	var perception: PerceptionSystem = world.get_node_or_null("Perception") as PerceptionSystem
 	_check(perception != null, "El mundo conecta el sistema de percepción y memoria")
 	if perception != null:
+		# V3-R9: el velo depende de la luz ambiental. De día el mundo se ve; de
+		# noche oscurece, pero sin borrarlo como una noche permanente.
+		var previous_hour: int = GameTime.hour
+		GameTime.hour = 12
+		for _frame in range(3):
+			await get_tree().process_frame
+		perception.refresh_ambient_darkness()
+		var day_darkness: float = perception.get_effective_darkness()
+		_check(day_darkness < 0.20, "A mediodía el velo de percepción es leve (%.2f)" % day_darkness)
+		GameTime.hour = 22
+		for _frame in range(3):
+			await get_tree().process_frame
+		perception.refresh_ambient_darkness()
+		var night_darkness: float = perception.get_effective_darkness()
+		_check(
+			night_darkness > day_darkness + 0.15 and night_darkness < 0.85,
+			"De noche el velo oscurece sin borrar el mundo (día=%.2f noche=%.2f)" % [day_darkness, night_darkness]
+		)
+		GameTime.hour = previous_hour
+		for _frame in range(3):
+			await get_tree().process_frame
+		perception.refresh_ambient_darkness()
 		player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, 0)))
 		player.velocity = Vector2.ZERO
 		for _frame in range(3):
