@@ -86,8 +86,15 @@ func _ready() -> void:
 	_detach_camera()
 
 
+func _exit_tree() -> void:
+	if _xray_sprite != null and _xray_sprite.is_inside_tree():
+		_xray_sprite.queue_free()
+
+
 ## Crea la copia del sprite que se pintará por encima de la casa cuando esta
-## tape al jugador. Se mantiene oculta hasta que FloorManager detecta oclusión.
+## tape al jugador. NO es hijo del jugador (si lo fuera, el Y-sort del jugador
+## lo metería detrás de la casa). Se cuelga de la raíz del mundo y se posiciona
+## en global_position cada frame.
 func _build_xray_sprite() -> void:
 	_xray_sprite = Sprite2D.new()
 	_xray_sprite.name = &"XraySprite"
@@ -100,12 +107,12 @@ func _build_xray_sprite() -> void:
 	_xray_sprite.flip_h = _sprite.flip_h
 	_xray_sprite.flip_v = _sprite.flip_v
 	_xray_sprite.scale = _sprite.scale
-	_xray_sprite.position = _sprite.position
 	_xray_sprite.z_as_relative = false
 	_xray_sprite.z_index = XRAY_Z
 	_xray_sprite.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	_xray_sprite.visible = false
-	add_child(_xray_sprite)
+	# Colgar de la raíz de la escena (mismo nivel que FloorManager / YSortRoot)
+	get_tree().root.add_child(_xray_sprite)
 
 
 ## FloorManager la enciende cuando un edificio se interpone entre la cámara y
@@ -163,6 +170,7 @@ func _process(delta: float) -> void:
 ## Mantiene la silueta alineada con el sprite real (incluido el offset de la
 ## rampa) y la funde al aparecer o desaparecer. z=3999 la deja sobre las plantas
 ## y los tejados, pero por debajo del velo de percepción (z=4000).
+## Como ya no es hijo del jugador, la posicionamos en global_position cada frame.
 func _sync_xray_sprite(delta: float) -> void:
 	if _xray_sprite == null or _sprite == null:
 		return
@@ -174,7 +182,9 @@ func _sync_xray_sprite(delta: float) -> void:
 	_xray_sprite.scale = _sprite.scale
 	_xray_sprite.flip_h = _sprite.flip_h
 	_xray_sprite.flip_v = _sprite.flip_v
-	_xray_sprite.position = _sprite.position
+	# Posición global: el sprite del jugador está en _sprite.position (local al jugador)
+	# pero el offset visual (_visual_height) se aplica a _sprite.position.y
+	_xray_sprite.global_position = global_position + _sprite.position
 	var color: Color = _xray_sprite.modulate
 	var target_alpha: float = XRAY_ALPHA if _xray_visible else 0.0
 	color.a = move_toward(color.a, target_alpha, delta * 6.0)
