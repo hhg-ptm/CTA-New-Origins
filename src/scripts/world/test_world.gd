@@ -15,6 +15,7 @@ const EDGE_COLLISION_SCRIPT: Script = preload("res://scripts/systems/edge_collis
 const EDGE_PATHFINDER_SCRIPT: Script = preload("res://scripts/systems/edge_pathfinder.gd")
 const LIGHT_RENDERER_SCRIPT: Script = preload("res://scripts/systems/light_renderer.gd")
 const VIEWPORT_POOL_SCRIPT: Script = preload("res://scripts/render/character_viewport_pool.gd")
+const POST_PROCESS_SCRIPT: Script = preload("res://scripts/systems/post_process.gd")
 
 var _player: PlayerController
 var _floor_0: FloorLevel
@@ -105,6 +106,13 @@ func _ready() -> void:
 		_viewport_pool = VIEWPORT_POOL_SCRIPT.new()
 		_viewport_pool.name = "ViewportPool"
 		add_child(_viewport_pool)
+
+	# K1.7: PostProcess (viñeta, grano, color grading, bloom)
+	# En headless, no crear para evitar problemas.
+	if not OS.has_feature("headless"):
+		var post_process: Node = POST_PROCESS_SCRIPT.new()
+		post_process.name = "PostProcess"
+		add_child(post_process)
 
 	StartupProfiler.mark("test_world_ready_done")
 

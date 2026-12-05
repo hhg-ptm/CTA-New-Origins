@@ -1,26 +1,123 @@
 shader_type canvas_item;
 
-uniform sampler2D SCREEN_TEXTURE : hint_screen_texture;
+render_mode unshaded, blend_mix;
 
-uniform float vignette_strength : hint_range(0.0, 1.0) = 0.3;
-uniform float grain_strength : hint_range(0.0, 0.2) = 0.05;
-uniform vec3 color_tint = vec3(1.0, 1.0, 1.0);
-uniform float saturation : hint_range(0.0, 2.0) = 0.85;
+// Post-proceso: viñeta, grano (film grain), color grading, bloom sutil.
+// Se aplica en un CanvasLayer sobre toda la escena.
+
+uniform float vignette_strength = 0.35;     // 0..1
+uniform float vignette_radius = 0.75;       // 0..1 (radio relativo al centro)
+uniform float vignette_smoothness = 0.45;   // 0..1 (suavidad del borde)
+
+uniform float grain_strength = 0.03;        // 0..1 (intensidad grano)
+uniform float grain_scale = 1.0;            // escala del ruido de grano
+uniform float grain_animation_speed = 8.0;  // velocidad animación grano
+
+// Color grading: lift/gamma/gain (sombras/medios/altas luces)
+uniform vec3 lift = vec3(0.0, 0.0, 0.0);    // -1..1
+uniform vec3 gamma = vec3(1.0, 1.0, 1.0);   // 0.1..3
+uniform vec3 gain = vec3(1.0, 1.0, 1.0);    // 0..2
+
+// Saturación global
+uniform float saturation = 1.0;             // 0..2
+
+// Contraste
+uniform float contrast = 1.0;               // 0..3
+
+// Bloom sutil (threshold + intensity)
+uniform float bloom_threshold = 0.85;       // 0..1
+uniform float bloom_intensity = 0.15;       // 0..1
+uniform float bloom_radius = 0.02;          // radio en UV (0..0.1)
+
+// Ruido para grano (se pasa desde CPU)
+uniform sampler2D noise_texture;
+
+varying vec2 v_uv;
+
+void vertex() {
+	v_uv = UV;
+}
+
+vec3 apply_lift_gamma_gain(vec3 color) {
+	// Lift (sombras)
+	color = color + lift * (1.0 - color);
+	// Gamma (medios)
+	color = pow(max(color, vec3(0.0)), vec3(1.0) / max(gamma, vec3(0.01)));
+	// Gain (altas luces)
+	color = color * gain;
+	return color;
+}
+
+vec3 apply_saturation(vec3 color, float sat) {
+	float lum = dot(color, vec3(0.2126, 0.7152, 0.0722));
+	return mix(vec3(lum), color, sat);
+}
+
+vec3 apply_contrast(vec3 color, float cont) {
+	return (color - 0.5) * cont + 0.5;
+}
+
+float vignette(vec2 uv) {
+	vec2 center = vec2(0.5, 0.5);
+	float dist = distance(uv, center) / vignette_radius;
+	float vig = smoothstep(1.0 - vignette_smoothness, 1.0 + vignette_smoothness, dist);
+	return mix(1.0, 1.0 - vignette_strength, vig);
+}
+
+float grain(vec2 uv, float time) {
+	// Ruido animado simple usando hash
+	vec2 p = uv * grain_scale + time * grain_animation_speed * 0.01;
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	// Hash simple
+	float n = sin(dot(i, vec2(127.1, 311.7))) * 43758.5453;
+	n = fract(n) * 2.0 - 1.0;
+	return n;
+}
+
+vec3 bloom_sample(sampler2D tex, vec2 uv, float radius) {
+	vec3 bloom = vec3(0.0);
+	float weight_sum = 0.0;
+	// Muestreo gaussiano simple (5x5)
+	for (int x = -2; x <= 2; x++) {
+		for (int y = -2; y <= 2; y++) {
+			vec2 offset = vec2(float(x), float(y)) * radius;
+			vec3 sample = texture(tex, uv + offset).rgb;
+			float w = exp(-(float(x*x + y*y)) / (2.0 * radius * radius * 4.0));
+			bloom += sample * w;
+			weight_sum += w;
+		}
+	}
+	return bloom / weight_sum;
+}
 
 void fragment() {
-	vec4 col = texture(SCREEN_TEXTURE, SCREEN_UV);
-	// Saturation.
-	float gray = dot(col.rgb, vec3(0.299, 0.587, 0.114));
-	col.rgb = mix(vec3(gray), col.rgb, saturation);
-	// Tint.
-	col.rgb *= color_tint;
-	// Vignette.
-	vec2 center = UV - vec2(0.5);
-	float dist = length(center);
-	float vig = smoothstep(0.8, 0.3, dist);
-	col.rgb *= mix(1.0 - vignette_strength, 1.0, vig);
-	// Grain.
-	float grain = (fract(sin(dot(UV, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * grain_strength;
-	col.rgb += grain;
-	COLOR = col;
+	vec3 color = texture(TEXTURE, v_uv).rgb;
+	float alpha = texture(TEXTURE, v_uv).a;
+
+	// Bloom: extraer altas luces y difuminar
+	if (bloom_intensity > 0.0) {
+		vec3 bright = max(color - bloom_threshold, vec3(0.0));
+		vec3 bloom = bloom_sample(TEXTURE, v_uv, bloom_radius);
+		color += bloom * bloom_intensity * step(bloom_threshold, max(max(color.r, color.g), color.b));
+	}
+
+	// Color grading
+	color = apply_lift_gamma_gain(color);
+	color = apply_saturation(color, saturation);
+	color = apply_contrast(color, contrast);
+
+	// Viñeta
+	color *= vignette(v_uv);
+
+	// Grano (film grain)
+	if (grain_strength > 0.0) {
+		float g = grain(v_uv, TIME);
+		color += g * grain_strength;
+	}
+
+	// Clamp final
+	color = clamp(color, 0.0, 1.0);
+
+	COLOR = vec4(color, alpha);
 }
