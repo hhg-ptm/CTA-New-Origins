@@ -2,7 +2,21 @@
 
 ## Tarea actual
 
-K1.8: HUD nuevo (MoodlePanel, HealthPanel, GameContextMenu, ActionProgress, Theme); el HUD de texto solo en F3. → PUERTA V6.
+K1.9: TimedAction en las acciones reales (recoger, comer, equipar, abrir) y bloqueo de sprint por agotamiento. → (tras K1.9: informe global).
+
+### K1.8 COMPLETADO: HUD nuevo (MoodlePanel, HealthPanel, GameContextMenu, ActionProgress, Theme)
+
+**Implementado:**
+- **HUD** (`src/scripts/ui/hud.gd`): CanvasLayer que agrupa todos los componentes de UI.
+- **MoodlePanel** (`src/scripts/ui/moodle_panel.gd`): Iconos de necesidades (hambre, sed, fatiga, temperatura, estrés, dolor) con visibilidad por umbrales.
+- **HealthPanel** (`src/scripts/ui/health_panel.gd`): Salud por partes del cuerpo (cabeza, torso, brazos, piernas) con porcentaje, sangrado e infección.
+- **GameContextMenu** (`src/scripts/ui/context_menu.gd`): PopupMenu con clic derecho, acciones dinámicas por objetivo.
+- **ActionProgress** (`src/scripts/ui/action_progress.gd`): Barra de progreso para acciones temporizadas con cancelación.
+- **HUDTheme** (`src/scripts/ui/hud_theme.gd`): Resource con colores, fuentes y estilos unificados (colores por estado: ok/warn/danger, salud healthy/hurt/critical, etc.).
+- **Integración**: HUD se crea en TestWorld, bindea al PlayerController, actualiza moodles/salud vía señales, maneja menú contextual y barra de progreso de acciones.
+- **Legacy HUD**: Texto debug solo visible en F3 (GameState.debug_mode).
+
+**Tests:** `tools/verify.ps1` **ALL PASS** (28 runners + smoke 300 frames).
 
 ### K1.7 COMPLETADO: PostProcess CanvasLayer (viñeta, grano, color grading, bloom)
 

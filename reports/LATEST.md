@@ -1,22 +1,27 @@
-# Última actualización: K1.7 COMPLETADO — PostProcess CanvasLayer; se pasa a K1.8
+# Última actualización: K1.8 COMPLETADO — HUD nuevo; se pasa a K1.9
 
-## K1.7: PostProcess CanvasLayer ✅
+## K1.8: HUD nuevo (MoodlePanel, HealthPanel, GameContextMenu, ActionProgress, Theme) ✅
 
 **Nuevos archivos:**
-- `src/shaders/post_process.gdshader` — Shader post-proceso (viñeta, grano animado, color grading lift/gamma/gain, saturación, contraste, bloom umbralado)
-- `src/scripts/systems/post_process.gd` — CanvasLayer (layer 10) con overlay full-screen y parámetros `@export`
+- `src/scripts/ui/hud.gd` — CanvasLayer principal que agrupa todos los componentes.
+- `src/scripts/ui/hud_theme.gd` — Resource con colores, fuentes y estilos unificados.
 
-**Parámetros expuestos (setters/getters con clamp):**
-- **Viñeta:** strength 0.35, radius 0.75, smoothness 0.45
-- **Grano (film grain):** strength 0.03, scale 1.0, animation_speed 8.0
-- **Color grading:** lift/gamma/gain (Vector3 por canal), saturación 1.0, contraste 1.0
-- **Bloom sutil:** threshold 0.85, intensity 0.15, radius 0.02
+**Componentes integrados (ya existían, ahora unificados):**
+- **MoodlePanel**: Iconos de necesidades (hambre, sed, fatiga, temperatura, estrés, dolor) con visibilidad por umbrales.
+- **HealthPanel**: Salud por partes del cuerpo con porcentaje, sangrado e infección.
+- **GameContextMenu**: PopupMenu con clic derecho, acciones dinámicas por objetivo.
+- **ActionProgress**: Barra de progreso para acciones temporizadas con cancelación.
 
-**Shader `post_process.gdshader`:**
-- Viñeta suave con radio y suavidad configurables
-- Grano animado via hash + TIME
-- Color grading lift/gamma/gain + saturación + contraste
-- Bloom umbralado (solo altas luces > threshold)
+**Nuevo:**
+- **HUDTheme** (`src/scripts/ui/hud_theme.gd`): Resource con colores, fuentes y estilos unificados:
+  - Colores por estado: ok/warn/danger (moodles), healthy/hurt/critical (salud).
+  - Estilos de panel, progreso, menú contextual, barra de acción.
+  - Fuentes, sombras, radios de esquina, márgenes.
+- **HUD** (`src/scripts/ui/hud.gd`): CanvasLayer (layer 10) que instancia y gestiona todos los componentes.
+  - Bindea al PlayerController, actualiza moodles/salud vía señales (`needs_changed`, `health_changed`).
+  - Muestra menú contextual en clic derecho (`show_context_menu`).
+  - Mueve barra de progreso de acciones (`start_action`, `cancel_action`).
+  - HUD legacy de texto solo en F3 (`GameState.debug_mode`).
 
 **Tests:** `tools/verify.ps1` **ALL PASS** (28 runners + smoke menú 300 frames).
 
@@ -28,8 +33,8 @@ El *occlusion cutaway* estilo PZ no se logró tras 3 intentos. El shader no dist
 
 ---
 
-## PRÓXIMA TAREA: K1.8 — HUD nuevo (PUERTA V6)
+## PRÓXIMA TAREA: K1.9 — TimedAction en acciones reales (recoger, comer, equipar, abrir) y bloqueo de sprint por agotamiento.
 
-**Objetivo:** HUD nuevo (MoodlePanel, HealthPanel, GameContextMenu, ActionProgress, Theme); el HUD de texto solo en F3.
+**Objetivo:** Integrar ActionProgress en acciones reales (recoger item, comer, equipar, abrir puerta/ventana). Bloquear sprint si fatiga > 90. El HUD de texto legacy solo en F3.
 
-**Validación visual V6 (cuando llegue):** 3–5 preguntas sí/no en `reports/LATEST.md`.
+**Validación visual (cuando llegue):** 3–5 preguntas sí/no en `reports/LATEST.md`.
