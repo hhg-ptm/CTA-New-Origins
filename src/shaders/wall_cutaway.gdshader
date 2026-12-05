@@ -16,11 +16,11 @@ uniform float climb_half_w = 64.0;
 uniform float climb_half_h = 32.0;
 
 // Occlusion cutaway (PZ-style): when player is BEHIND a building (north/west),
-// fade the BACK walls (north/west) and roof of that building's footprint.
+// fade the NORTH and WEST walls (camera-facing faces) and roof of that building's footprint.
 // Front walls (south/east) stay solid.
 uniform bool occlusion_cutaway_enabled = false;
-uniform vec2 occlusion_min = vec2(-10000.0, -10000.0);
-uniform vec2 occlusion_max = vec2(10000.0, 10000.0);
+uniform vec2 occlusion_min = vec2(-10000.0, -10000.0);  // footprint min (tile coords)
+uniform vec2 occlusion_max = vec2(10000.0, 10000.0);    // footprint max (tile coords)
 uniform vec2 occlusion_map_origin = vec2(0.0, 0.0);
 uniform float occlusion_half_w = 64.0;
 uniform float occlusion_half_h = 32.0;
@@ -55,29 +55,35 @@ void fragment() {
 		}
 	}
 
-	// --- Occlusion cutaway (detrás del edificio, estilo PZ): funde muros TRASEROS ---
+	// --- Occlusion cutaway (detrás del edificio, estilo PZ): funde caras NORTE y OESTE ---
+	// La cámara mira desde sur-este; las caras norte y oeste son las visibles.
+	// Cuando el jugador pasa detrás (norte/oeste), esas caras se interponen.
 	if (occlusion_cutaway_enabled && tex_color.a > 0.01) {
-		// Comprobar si la pieza está dentro de la huella del edificio oclusor
+		// Convertir posición mundo a coordenadas de tile (igual que climb_mask)
 		vec2 p = v_world_pos - occlusion_map_origin;
 		vec2 tile = vec2(
 			(p.x / occlusion_half_w + p.y / occlusion_half_h) * 0.5,
 			(p.y / occlusion_half_h - p.x / occlusion_half_w) * 0.5
 		);
+
+		// ¿Está dentro de la huella del edificio oclusor?
 		float inside = step(occlusion_min.x, tile.x) * step(tile.x, occlusion_max.x)
 			* step(occlusion_min.y, tile.y) * step(tile.y, occlusion_max.y);
 
 		if (inside > 0.5) {
-			bool is_edge_piece = abs(v_piece_base.x) > 1.0;
-			vec2 sample_pos = is_edge_piece ? v_piece_base : v_world_pos;
-			float dy = sample_pos.y - player_world_pos.y;
-			float dx = sample_pos.x - player_world_pos.x;
+			// Detectar si es cara NORTE (tile.y == min_y) u OESTE (tile.x == min_x)
+			// Usamos step con un pequeño epsilon para comparar floats
+			float is_north_face = step(tile.y, occlusion_min.y + 0.5) * step(occlusion_min.y - 0.5, tile.y);
+			float is_west_face  = step(tile.x, occlusion_min.x + 0.5) * step(occlusion_min.x - 0.5, tile.x);
+			float is_target_face = max(is_north_face, is_west_face);
 
-			// Fundir muros TRASEROS (norte/oeste): dy < threshold
-			// El jugador está al norte/oeste del edificio, así que los muros
-			// que están al norte/oeste del jugador (dy < 0) son los que tapan.
-			float y_threshold = is_edge_piece ? 20.0 : 36.0;
-			if (dy < -y_threshold) {
-				float dist = length(vec2(dx * 0.78, -dy));
+			if (is_target_face > 0.5) {
+				// Fundir esta cara con falloff por distancia al jugador
+				bool is_edge_piece = abs(v_piece_base.x) > 1.0;
+				vec2 sample_pos = is_edge_piece ? v_piece_base : v_world_pos;
+				float dy = sample_pos.y - player_world_pos.y;
+				float dx = sample_pos.x - player_world_pos.x;
+				float dist = length(vec2(dx * 0.78, dy));
 				if (dist < cutaway_radius) {
 					float t = smoothstep(48.0, cutaway_radius, dist);
 					tex_color.a *= mix(occlusion_near_alpha, 1.0, t);
