@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/test_world.gd" id="1_world"]
 [ext_resource type="Script" path="res://scripts/world/floor_manager.gd" id="2_fm"]
 [ext_resource type="Script" path="res://scripts/world/day_night_cycle.gd" id="3_dnc"]
 [ext_resource type="Script" path="res://scripts/world/chunk_streamer.gd" id="4_cs"]
 [ext_resource type="Script" path="res://scripts/systems/perception_system.gd" id="5_perception"]
+[ext_resource type="Script" path="res://scripts/systems/light_renderer.gd" id="6_light"]
 
 [node name="TestWorld" type="Node2D"]
 script = ExtResource("1_world")
@@ -20,3 +21,6 @@ script = ExtResource("4_cs")
 
 [node name="Perception" type="Node2D" parent="."]
 script = ExtResource("5_perception")
+
+[node name="LightRenderer" type="Node2D" parent="."]
+script = ExtResource("6_light")

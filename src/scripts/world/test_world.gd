@@ -13,6 +13,7 @@ const CUTAWAY_SHADER: Shader = preload("res://shaders/wall_cutaway.gdshader")
 const WALL_EDGE_RENDERER_SCRIPT: Script = preload("res://scripts/render/wall_edge_renderer.gd")
 const EDGE_COLLISION_SCRIPT: Script = preload("res://scripts/systems/edge_collision_layer.gd")
 const EDGE_PATHFINDER_SCRIPT: Script = preload("res://scripts/systems/edge_pathfinder.gd")
+const LIGHT_RENDERER_SCRIPT: Script = preload("res://scripts/systems/light_renderer.gd")
 
 var _player: PlayerController
 var _floor_0: FloorLevel
@@ -28,6 +29,7 @@ var _room_grid_refresh_queued: bool = false
 
 @onready var _floor_manager: FloorManager = $FloorManager
 @onready var _chunk_streamer: ChunkStreamer = $ChunkStreamer
+@onready var _light_renderer: Node2D = $LightRenderer
 
 
 func _exit_tree() -> void:
@@ -89,6 +91,11 @@ func _ready() -> void:
 	var perception: PerceptionSystem = get_node_or_null("Perception") as PerceptionSystem
 	if perception != null:
 		perception.setup(_player, _floor_manager)
+
+	# K1.5: LightRenderer para iluminación global desde LightGrid
+	if _light_renderer != null and _light_renderer.has_method("setup"):
+		_light_renderer.call("setup", _floor_manager)
+
 	StartupProfiler.mark("test_world_ready_done")
 
 	# Convert remaining hand-authored/old wall tiles; generated interiors already

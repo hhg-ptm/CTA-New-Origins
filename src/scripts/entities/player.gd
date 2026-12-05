@@ -36,7 +36,6 @@ var _nearby_interactables: Array[Interactable] = []
 var _base_sprite_pos: Vector2
 var _base_vision_pos: Vector2
 var _base_flashlight_pos: Vector2
-var _base_ambient_pos: Vector2
 var _base_camera_pos: Vector2
 var _base_shadow_scale: Vector2
 var _base_shadow_alpha: float
@@ -46,7 +45,6 @@ var _base_shadow_alpha: float
 @onready var _interaction_area: Area2D = $InteractionArea
 @onready var _vision: VisionComponent = $VisionComponent
 @onready var _flashlight: PointLight2D = $Flashlight
-@onready var _ambient_glow: PointLight2D = $AmbientGlow
 @onready var _inventory_component: InventoryComponent = $InventoryComponent
 @onready var _needs_component: NeedsComponent = $NeedsComponent
 @onready var _body_health_component: BodyHealthComponent = $BodyHealthComponent
@@ -62,7 +60,6 @@ func _ready() -> void:
 
 	_flashlight.texture = LightTextureFactory.create_cone_light(512, 34.0)
 	_flashlight.enabled = flashlight_on
-	_ambient_glow.texture = LightTextureFactory.create_radial_light(256)
 
 	if _needs_component != null and _equipment_component != null:
 		_needs_component.equipment = _equipment_component
@@ -70,7 +67,6 @@ func _ready() -> void:
 	_base_sprite_pos = _sprite.position
 	_base_vision_pos = _vision.position
 	_base_flashlight_pos = _flashlight.position
-	_base_ambient_pos = _ambient_glow.position
 	_base_camera_pos = _camera.position
 	_base_shadow_scale = _shadow.scale
 	_base_shadow_alpha = _shadow.color.a
@@ -84,7 +80,6 @@ func set_visual_height_offset(offset: float) -> void:
 	_sprite.position.y = _base_sprite_pos.y + offset
 	_vision.position.y = _base_vision_pos.y + offset
 	_flashlight.position.y = _base_flashlight_pos.y + offset
-	_ambient_glow.position.y = _base_ambient_pos.y + offset
 	# La sombra se queda en el plano: al subir por la rampa o caer, su tamaño
 	# y opacidad se reducen para no parecer una mancha pegada al personaje.
 	var height_ratio: float = clampf(absf(offset) / IsoConfig.LEVEL_HEIGHT_PX, 0.0, 1.5)

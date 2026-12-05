@@ -57,11 +57,6 @@ shadow_enabled = true
 shadow_filter = 1
 texture_scale = 2.0
 
-[node name="AmbientGlow" type="PointLight2D" parent="."]
-position = Vector2(0, -12)
-color = Color(0.85, 0.9, 1, 1)
-energy = 0.4
-texture_scale = 1.1
 
 [node name="InventoryComponent" type="Node" parent="."]
 script = ExtResource("5_inventory")
