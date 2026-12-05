@@ -13,6 +13,8 @@ var floor_index: int = 0
 var room_id: Array = []       # 2D array of ints (-1 exterior, 0+ interior room)
 var building_id: Array = []   # 2D array of ints (-1 exterior, 0+ building)
 var is_interior: Array = []   # 2D array of bools
+## EdgeGrid reference for queries (blocked light, vision, etc.)
+var edge_grid: EdgeGrid = null
 
 
 func _init(w: int = 0, h: int = 0) -> void:
@@ -131,6 +133,7 @@ func compute(walls: Array) -> void:
 func compute_from_edge_grid(edge_grid: EdgeGrid, bounds: Rect2i, z: int = 0) -> void:
 	world_bounds = bounds
 	floor_index = z
+	self.edge_grid = edge_grid
 	setup(bounds.size.x, bounds.size.y)
 	if edge_grid == null or width <= 0 or height <= 0:
 		return
