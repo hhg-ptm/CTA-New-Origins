@@ -37,6 +37,9 @@ func _ready() -> void:
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	size = render_size
 
+	# Configurar escena 3D.
+	_setup_3d_scene()
+
 	# Ensure cleanup on exit.
 	call_deferred("_ensure_cleanup")
 
@@ -47,15 +50,8 @@ func _ensure_cleanup() -> void:
 		tree_exiting.connect(_on_tree_exiting)
 
 
-func _on_tree_exiting() -> void:
-	# Cleanup 3D resources.
-	if _character_root != null and _character_root.is_inside_tree():
-		_character_root.queue_free()
-	if _camera != null and _camera.is_inside_tree():
-		_camera.queue_free()
-	if _animation_player != null and _animation_player.is_inside_tree():
-		_animation_player.queue_free()
-
+func _setup_3d_scene() -> void:
+	# Camera 3D ortográfica para isométrico 2:1.
 	_camera = Camera3D.new()
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.size = ortho_size
@@ -108,6 +104,16 @@ func _on_tree_exiting() -> void:
 	floor_mesh.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	floor_mesh.material_override.albedo_color = Color(0, 0, 0, 0)
 	add_child(floor_mesh)
+
+
+func _on_tree_exiting() -> void:
+	# Cleanup 3D resources.
+	if _character_root != null and _character_root.is_inside_tree():
+		_character_root.queue_free()
+	if _camera != null and _camera.is_inside_tree():
+		_camera.queue_free()
+	if _animation_player != null and _animation_player.is_inside_tree():
+		_animation_player.queue_free()
 
 
 func _setup_placeholder_animations() -> void:
@@ -167,7 +173,14 @@ func _setup_placeholder_animations() -> void:
 	run_anim.track_insert_key(track_idx, 0.35, 0.875)
 	lib.add_animation("run", run_anim)
 
-	_animation_player.play("idle")
+	# play() en el siguiente frame para que el AnimationPlayer procese la librería.
+	if _animation_player != null and not OS.has_feature("headless"):
+		call_deferred("_play_idle_deferred")
+
+
+func _play_idle_deferred() -> void:
+	if _animation_player != null and _animation_player.has_animation("idle"):
+		_animation_player.play("idle")
 
 
 ## Cambia estado de animación: "idle", "walk", "run".
