@@ -95,6 +95,12 @@ func setup_layers(tileset: TileSet, cutaway_shader: Shader) -> void:
 	# encima de su suelo, sobre la coronación de los muros (128x256). Si se deja
 	# a y=0 queda a la altura del suelo y tapa la habitación de la misma planta.
 	roof_layer.position.y = -FLOOR_HEIGHT_PX
+	# Aplicar shader de cutaway al tejado para que también pueda fundirse
+	# por oclusión (estilo PZ) y transición de escalera
+	if cutaway_shader != null:
+		var roof_mat: ShaderMaterial = ShaderMaterial.new()
+		roof_mat.shader = cutaway_shader
+		roof_layer.material = roof_mat
 	add_child(roof_layer)
 	_apply_climb_shader_params()
 
@@ -239,6 +245,14 @@ func _apply_climb_shader_params() -> void:
 		mat.set_shader_parameter("climb_map_origin", map_origin)
 		mat.set_shader_parameter("climb_half_w", IsoConfig.HALF_W)
 		mat.set_shader_parameter("climb_half_h", IsoConfig.HALF_H)
+		# Occlusion cutaway params (initially disabled)
+		mat.set_shader_parameter("occlusion_cutaway_enabled", false)
+		mat.set_shader_parameter("occlusion_min", Vector2(-10000, -10000))
+		mat.set_shader_parameter("occlusion_max", Vector2(10000, 10000))
+		mat.set_shader_parameter("occlusion_map_origin", map_origin)
+		mat.set_shader_parameter("occlusion_half_w", IsoConfig.HALF_W)
+		mat.set_shader_parameter("occlusion_half_h", IsoConfig.HALF_H)
+		mat.set_shader_parameter("occlusion_near_alpha", 0.10)
 
 
 ## Activa o desactiva el recorte de muros. FloorManager lo llama según si el
@@ -282,6 +296,23 @@ func update_player_cutaway(player_world_pos: Vector2, cutaway_radius: float = 28
 	if _wall_shader_mat != null:
 		_wall_shader_mat.set_shader_parameter("player_world_pos", player_world_pos)
 		_wall_shader_mat.set_shader_parameter("cutaway_radius", cutaway_radius)
+
+
+## Activa el recorte de oclusión (estilo PZ) para una huella concreta.
+## Funde las paredes traseras (norte/oeste) y el tejado del edificio indicado.
+func set_occlusion_cutaway(enabled: bool, footprint: Rect2i = Rect2i()) -> void:
+	if _wall_shader_mat == null or ground_layer == null:
+		return
+	var map_origin: Vector2 = ground_layer.to_global(Vector2.ZERO)
+	var min_corner: Vector2 = Vector2(footprint.position)
+	var max_corner: Vector2 = Vector2(footprint.end)
+	_wall_shader_mat.set_shader_parameter("occlusion_cutaway_enabled", enabled and footprint.size != Vector2i.ZERO)
+	_wall_shader_mat.set_shader_parameter("occlusion_min", min_corner)
+	_wall_shader_mat.set_shader_parameter("occlusion_max", max_corner)
+	_wall_shader_mat.set_shader_parameter("occlusion_map_origin", map_origin)
+	_wall_shader_mat.set_shader_parameter("occlusion_half_w", IsoConfig.HALF_W)
+	_wall_shader_mat.set_shader_parameter("occlusion_half_h", IsoConfig.HALF_H)
+	# También aplicar al tejado si tiene material (se hace desde FloorManager)
 
 
 func rebuild_room_grid(edge_grid: EdgeGrid, bounds: Rect2i = Rect2i()) -> void:

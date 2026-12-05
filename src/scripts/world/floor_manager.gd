@@ -283,10 +283,6 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 			occupied = zone
 		if occupied == null and occluding == null and _player != null and zone.is_occluding_player(_player):
 			occluding = zone
-	# La silueta se decide siempre, no solo cuando cambia la celda de referencia:
-	# el jugador puede cruzar la esquina sin cambiar de celda interior.
-	if _player != null:
-		_player.set_xray_visible(occluding != null)
 	var cell: Vector2i = Vector2i.ZERO
 	if occupied != null and _player != null and occupied.ground_layer != null:
 		cell = occupied.ground_layer.local_to_map(occupied.ground_layer.to_local(_player.global_position))
@@ -297,6 +293,9 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 	if occupied != null:
 		signature = signature * 131 + occupied.footprint.position.x
 		signature = signature * 131 + occupied.footprint.position.y
+	if occluding != null:
+		signature = signature * 131 + occluding.footprint.position.x
+		signature = signature * 131 + occluding.footprint.position.y
 	if not force and signature == _cutaway_signature:
 		return
 	_cutaway_signature = signature
@@ -311,10 +310,32 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 		if level.floor_index == _climb_target:
 			hidden = false
 		level.set_floor_hidden(hidden)
-		# El recorte de muros solo se aplica dentro del edificio ocupado y en la
-		# planta activa. Fuera se ven las paredes completas: si se abrieran al
-		# pasar por detrás se estaría enseñando el interior desde la calle.
+		# Recorte interior: solo dentro del edificio ocupado y en la planta activa
 		level.set_cutaway_enabled(occupied != null and level.floor_index == _active_floor)
+		# Recorte de oclusión (estilo PZ): cuando un edificio tapa al jugador desde
+		# fuera, funde sus paredes traseras y tejado. Solo en las plantas del edificio.
+		if occluding != null and level.floor_index >= occluding.floor_index:
+			level.set_occlusion_cutaway(true, occluding.footprint)
+			# Tejado: también fundir si es el tejado de este edificio
+			if level.roof_layer != null and level.roof_layer.material != null:
+				var roof_mat: ShaderMaterial = level.roof_layer.material as ShaderMaterial
+				if roof_mat != null:
+					var map_origin: Vector2 = level.ground_layer.to_global(Vector2.ZERO)
+					var min_corner: Vector2 = Vector2(occluding.footprint.position)
+					var max_corner: Vector2 = Vector2(occluding.footprint.end)
+					roof_mat.set_shader_parameter("occlusion_cutaway_enabled", true)
+					roof_mat.set_shader_parameter("occlusion_min", min_corner)
+					roof_mat.set_shader_parameter("occlusion_max", max_corner)
+					roof_mat.set_shader_parameter("occlusion_map_origin", map_origin)
+					roof_mat.set_shader_parameter("occlusion_half_w", IsoConfig.HALF_W)
+					roof_mat.set_shader_parameter("occlusion_half_h", IsoConfig.HALF_H)
+					roof_mat.set_shader_parameter("occlusion_near_alpha", 0.10)
+		else:
+			level.set_occlusion_cutaway(false)
+			if level.roof_layer != null and level.roof_layer.material != null:
+				var roof_mat: ShaderMaterial = level.roof_layer.material as ShaderMaterial
+				if roof_mat != null:
+					roof_mat.set_shader_parameter("occlusion_cutaway_enabled", false)
 
 
 ## ¿El edificio ocupado tiene contenido en esta planta superior? Se comprueba
