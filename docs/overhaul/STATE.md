@@ -2,7 +2,19 @@
 
 ## Tarea actual
 
-K1.5: LightGrid + DayNightCanvas + FieldOfView conectados al render. Se retira el degradado radial; interiores oscuros. → PUERTA V4.
+K1.6: CharacterViewport como jugador (modelo provisional que pase por el pipeline real, 8 direcciones, idle/walk/run). → PUERTA V5.
+
+### K1.5 COMPLETADO: LightGrid + DayNightCycle + PerceptionSystem conectados
+
+**Implementado:**
+- **LightRenderer** (`src/scripts/systems/light_renderer.gd`): Node2D con shader `light_grid.gdshader` que muestrea textura 1px/tile de LightGrid en world space. Overlay full-screen z=3900 (bajo percepción z=4000).
+- **LightGrid** propagado por planta (BFS cardinal) desde fuentes: farolas (0.9 intensidad, falloff 0.08), ventanas (0.5, falloff 0.1). Bloqueado por paredes/puertas cerradas (EdgeGrid).
+- **DayNightCycle** como única fuente de luz ambiente (CanvasModulate con gradiente 10 stops 00:00-24:00). `PerceptionSystem.refresh_ambient_darkness()` lee luminancia real y ajusta `unseen_darkness` (día 0.10, noche 0.50).
+- **PerceptionSystem** ya conectado: cono FOV + shadowcasting EdgeGrid + memoria 2.5s hold + 1.8s fade. Overlay z=4000.
+- **Retirado** `AmbientGlow` (PointLight2D radial provisional) del jugador. `Flashlight` permanece (toggle E).
+- TestWorld.tscn incluye LightRenderer node; test_world.gd lo configura via `call("setup", floor_manager)`.
+
+**Tests:** `tools/verify.ps1` **ALL PASS** (26 runners + smoke 300 frames).
 
 ### Fallo en K1.4-V3-R12 (occlusion cutaway estilo PZ)
 

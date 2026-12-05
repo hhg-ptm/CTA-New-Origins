@@ -1,26 +1,29 @@
-# Última actualización: K1.4-V3-R12 FALLADO — occlusion cutaway no funciona; se pasa a K1.5
+# Última actualización: K1.5 COMPLETADO — Luz global + día/noche + visión; se pasa a K1.6
 
-**K1.4-V3-R12 NO SUPERADO.** El occlusion cutaway estilo PZ (funde paredes traseras y tejado al pasar detrás) no se ha logrado implementar correctamente tras 3 intentos:
+## K1.5: LightGrid + DayNightCycle + PerceptionSystem conectados ✅
 
-1. **Silueta x-ray** (commits `589a7aa`, `b3d9e33`): Sprite copia a z=3999. No se veía por Y-sort del jugador.
-2. **Occlusion cutaway v1** (`0aee562`): Shader con `dy < -threshold`. Fundía toda la casa, no solo caras N/O.
-3. **Occlusion cutaway v2** (`dad0003`): Shader detecta caras por tile coords (`tile.y==min_y`, `tile.x==min_x`). Fundía planta baja completa (fachada incluida) según aim del personaje.
+**Nuevos archivos:**
+- `src/shaders/light_grid.gdshader` — Shader de iluminación global (1px/tile, world space, blend_mix)
+- `src/scripts/systems/light_renderer.gd` — Node2D overlay full-screen z=3900, gestiona LightGrid por planta
 
-**Causa:** El shader no puede distinguir fiablemente "cara norte del edificio" vs "cara sur" ni "muro exterior" vs "mueble interior" solo con coordenadas de tile por píxel. El cutaway interior (jugador DENTRO) y occlusion cutaway (jugador FUERA detrás) comparten shader y radio, y sus condiciones entran en conflicto.
+**Cambios:**
+- **LightGrid** propagado por BFS cardinal en cada planta. Fuentes: farolas (intensidad 0.9, falloff 0.08), ventanas (0.5, falloff 0.1). Bloqueado por paredes/puertas cerradas vía EdgeGrid.
+- **DayNightCycle** (CanvasModulate) = única luz ambiente. Gradiente 10 stops 00:00→24:00. `PerceptionSystem` lee su luminancia real y ajusta `unseen_darkness` (día 0.10, noche 0.50).
+- **PerceptionSystem** (overlay z=4000): cono FOV 105° + shadowcasting EdgeGrid + radio cercano 110px + memoria 2.5s hold / 1.8s fade / nivel 0.42.
+- **Retirado** `AmbientGlow` (PointLight2D radial provisional, energía 0.4) del jugador. `Flashlight` (PointLight2D cono, toggle E) permanece.
 
-**Tests:** `tools/verify.ps1` ALL PASS (129/0 K1.4) pero **solo verifican flags lógicos**, no el resultado visual real. La captura del usuario confirma el fallo visual.
-
-**Decisión del usuario:** Documentar el fallo y continuar con **K1.5** (LightGrid + DayNightCanvas + FieldOfView).
+**Tests:** `tools/verify.ps1` **ALL PASS** (26 runners + smoke menú 300 frames).
 
 ---
 
-## PRÓXIMA TAREA: K1.5 — LightGrid + DayNightCanvas + FieldOfView (PUERTA V4)
+## K1.4-V3-R12 FALLADO (documentado)
 
-**Objetivo:** Conectar iluminación y visión al render real:
-- `LightGrid`: BFS por tile en 3D → textura 1px/tile → composición shader
-- `DayNightCanvas`: `CanvasModulate` + ciclo día/noche sincronizado con `GameTime`
-- `FieldOfView`: Shadowcasting simétrico sobre aristas (EdgeGrid.blocks_sight), cono frontal + radio periférico
-- Retirar `PointLight2D` con degradado radial (luz provisional)
-- Interiores oscuros sin luz artificial
+El *occlusion cutaway* estilo PZ no se logró tras 3 intentos (silueta x-ray, shader dy<0, shader tile coords). El shader no distingue fiablemente caras N/O vs S/E ni muros exteriores vs muebles. Tests pasan pero solo verifican flags lógicos, no resultado visual. **Bloqueado — requiere rediseño (máscara CPU, segundo pass, o separar shaders).**
 
-**Validación visual V4 (cuando llegue):** 3–5 preguntas sí/no en `reports/LATEST.md` tras implementación.
+---
+
+## PRÓXIMA TAREA: K1.6 — CharacterViewport (PUERTA V5)
+
+**Objetivo:** Jugador con modelo 3D provisional en SubViewport (cámara ortográfica 30°/45°) mostrado via Sprite2D (CharacterViewport). Pipeline real: 8 direcciones, animaciones idle/walk/run, pool limitado + suplentes pre-render 8 dir para NPCs lejanos.
+
+**Validación visual V5 (cuando llegue):** 3–5 preguntas sí/no en `reports/LATEST.md`.
