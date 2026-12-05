@@ -112,7 +112,7 @@ func _build_overlay() -> void:
 	_overlay.material = _material
 	_overlay.color = Color.WHITE
 	_overlay.light_mask = 0
-	_overlay.z_index = 5000
+	_overlay.z_index = 4000
 	_overlay.antialiased = false
 	add_child(_overlay)
 
