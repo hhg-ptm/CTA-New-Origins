@@ -2,7 +2,21 @@
 
 ## Tarea actual
 
-K1.7: post-proceso en un CanvasLayer con parámetros expuestos. → PUERTA V6 (tras K1.7: K1.8 V6, K1.9, informe global).
+K1.8: HUD nuevo (MoodlePanel, HealthPanel, GameContextMenu, ActionProgress, Theme); el HUD de texto solo en F3. → PUERTA V6.
+
+### K1.7 COMPLETADO: PostProcess CanvasLayer (viñeta, grano, color grading, bloom)
+
+**Implementado:**
+- **PostProcess** (`src/scripts/systems/post_process.gd`): CanvasLayer (layer 10) con shader `post_process.gdshader`. Overlay full-screen quad.
+- **Parámetros expuestos** (vía `@export` con setters/getters):
+  - Viñeta: strength (0.35), radius (0.75), smoothness (0.45)
+  - Grano (film grain): strength (0.03), scale (1.0), animation_speed (8.0)
+  - Color grading (lift/gamma/gain): Vector3 por canal, saturación, contraste
+  - Bloom sutil: threshold (0.85), intensity (0.15), radius (0.02)
+- Shader `post_process.gdshader`: viñeta suave, grano animado (hash + TIME), color grading lift/gamma/gain, saturación, contraste, bloom umbralado.
+- TestWorld.tscn incluye PostProcess node; test_world.gd lo crea en _ready (salvo headless).
+
+**Tests:** `tools/verify.ps1` **ALL PASS** (28 runners + smoke 300 frames).
 
 ### K1.5 COMPLETADO: LightGrid + DayNightCycle + PerceptionSystem conectados
 
