@@ -4,6 +4,7 @@ render_mode unshaded, blend_mix;
 
 // Post-proceso: viñeta, grano (film grain), color grading, bloom sutil.
 // Se aplica en un CanvasLayer sobre toda la escena.
+// Muestrea SCREEN_TEXTURE via uniform con hint_screen_texture.
 
 uniform float vignette_strength = 0.35;     // 0..1
 uniform float vignette_radius = 0.75;       // 0..1 (radio relativo al centro)
@@ -29,14 +30,8 @@ uniform float bloom_threshold = 0.85;       // 0..1
 uniform float bloom_intensity = 0.15;       // 0..1
 uniform float bloom_radius = 0.02;          // radio en UV (0..0.1)
 
-// Ruido para grano (se pasa desde CPU)
-uniform sampler2D noise_texture;
-
-varying vec2 v_uv;
-
-void vertex() {
-	v_uv = UV;
-}
+// Screen texture para post-proceso
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
 
 vec3 apply_lift_gamma_gain(vec3 color) {
 	// Lift (sombras)
@@ -92,13 +87,14 @@ vec3 bloom_sample(sampler2D tex, vec2 uv, float radius) {
 }
 
 void fragment() {
-	vec3 color = texture(TEXTURE, v_uv).rgb;
-	float alpha = texture(TEXTURE, v_uv).a;
+	// Usar screen_texture uniform con hint_screen_texture
+	vec3 color = texture(screen_texture, SCREEN_UV).rgb;
+	float alpha = texture(screen_texture, SCREEN_UV).a;
 
 	// Bloom: extraer altas luces y difuminar
 	if (bloom_intensity > 0.0) {
 		vec3 bright = max(color - bloom_threshold, vec3(0.0));
-		vec3 bloom = bloom_sample(TEXTURE, v_uv, bloom_radius);
+		vec3 bloom = bloom_sample(screen_texture, SCREEN_UV, bloom_radius);
 		color += bloom * bloom_intensity * step(bloom_threshold, max(max(color.r, color.g), color.b));
 	}
 
@@ -108,11 +104,11 @@ void fragment() {
 	color = apply_contrast(color, contrast);
 
 	// Viñeta
-	color *= vignette(v_uv);
+	color *= vignette(SCREEN_UV);
 
 	// Grano (film grain)
 	if (grain_strength > 0.0) {
-		float g = grain(v_uv, TIME);
+		float g = grain(SCREEN_UV, TIME);
 		color += g * grain_strength;
 	}
 
