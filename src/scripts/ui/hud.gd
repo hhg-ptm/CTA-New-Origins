@@ -99,12 +99,12 @@ func bind_player(player: PlayerController) -> void:
 		_update_all()
 
 
-func _on_needs_changed() -> void:
+func _on_needs_changed(_needs: Needs = null) -> void:
 	if _moodle_panel != null and _player != null:
 		_moodle_panel.update_from(_player.get_needs(), _player.get_body_health())
 
 
-func _on_health_changed() -> void:
+func _on_health_changed(_health: BodyHealth = null) -> void:
 	if _health_panel != null and _player != null:
 		_health_panel.update_from(_player.get_body_health())
 
