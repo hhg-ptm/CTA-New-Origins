@@ -209,5 +209,10 @@ func _ready() -> void:
 	if path == "":
 		path = "user://capture_v3.png"
 	print("[CaptureV3] save=", path, " err=", img.save_png(path), " cell=", cell, " floor=", target_floor)
+	var cam_now: Camera2D = get_viewport().get_camera_2d()
+	print("[CaptureV3] player_pos=%s cam_pos=%s cam_parent=%s" % [
+		str(player.global_position), str(cam_now.global_position if cam_now != null else Vector2.ZERO),
+		str(cam_now.get_parent().name if cam_now != null and cam_now.get_parent() != null else "<none>")
+	])
 	print("[CaptureV3] mode=", world.call("get_wall_rendering_mode"), " active=", manager.get_active_floor_index(), " player_floor=", player.current_floor, " f1_ground=", floor_one.ground_layer.visible, " f1_ysort=", floor_one.y_sort_root.visible, " f1_roof_a=%.2f" % floor_one.roof_layer.modulate.a, " f0_roof_a=%.2f" % floor_zero.roof_layer.modulate.a)
 	get_tree().quit()

@@ -40,6 +40,48 @@ func is_occupied() -> bool:
 	return _cell_in_building(cell)
 
 
+## True si el jugador está fuera de la huella pero el edificio se interpone
+## entre la cámara y él (jugador «detrás» del edificio). En ese caso hay que
+## recortar la planta superior, el tejado y los muros cercanos igual que si
+## estuviera dentro; si no, la losa del piso alto tapa al personaje.
+func is_occluding_player(player: PlayerController) -> bool:
+	if not is_instance_valid(player) or ground_layer == null:
+		return false
+	if player.current_floor != floor_index or footprint.size == Vector2i.ZERO:
+		return false
+	var cell: Vector2i = ground_layer.local_to_map(ground_layer.to_local(player.global_position))
+	if _cell_in_building(cell):
+		return false
+	# Profundidad isométrica: la pantalla crece con (x + y). El jugador está
+	# detrás si su profundidad es menor que la esquina trasera del edificio.
+	var player_depth: int = cell.x + cell.y
+	var min_depth: int = footprint.position.x + footprint.position.y
+	if player_depth >= min_depth:
+		return false
+	# La proyección horizontal del edificio es el ancho del rombo de la huella.
+	var player_screen_x: int = cell.x - cell.y
+	var min_screen_x: int = footprint.position.x - (footprint.end.y - 1)
+	var max_screen_x: int = (footprint.end.x - 1) - footprint.position.y
+	if player_screen_x < min_screen_x or player_screen_x > max_screen_x:
+		return false
+	# Solo recorta si el jugador queda dentro de la altura proyectada de la
+	# fachada. Una celda de profundidad son HALF_H píxeles de pantalla.
+	var height_px: float = _total_building_height_px()
+	return float(min_depth - player_depth) <= height_px / float(IsoConfig.HALF_H)
+
+
+## Altura total del edificio al que pertenece esta zona, contando las plantas
+## con la misma huella. La casa de prueba tiene dos; el bar, una.
+func _total_building_height_px() -> float:
+	var top_floor: int = floor_index
+	for node: Node in get_tree().get_nodes_in_group(&"interior_zones"):
+		var zone: InteriorZone = node as InteriorZone
+		if zone != null and zone.footprint == footprint:
+			top_floor = maxi(top_floor, zone.floor_index)
+	var floors: int = maxi(top_floor - floor_index + 1, 1)
+	return float(floors) * IsoConfig.LEVEL_HEIGHT_PX
+
+
 func _cell_in_building(cell: Vector2i) -> bool:
 	if footprint.size != Vector2i.ZERO and not footprint.has_point(cell):
 		return false
@@ -53,7 +95,8 @@ func _physics_process(_delta: float) -> void:
 	# player between floor roots can leave an overlap without a fresh enter signal.
 	if not is_instance_valid(_tracked_player):
 		var player := get_tree().get_first_node_in_group(&"player") as PlayerController
-		if is_instance_valid(player) and player.current_floor == floor_index and overlaps_body(player):
+		if is_instance_valid(player) and player.current_floor == floor_index \
+				and (overlaps_body(player) or is_occluding_player(player)):
 			_tracked_player = player
 			_pending_exit = false
 	# body_entered can fire as the player's collision shape first touches the zone,
@@ -105,10 +148,14 @@ func _update_roof_for_player(player: PlayerController) -> void:
 	if ground_layer != null:
 		var cell: Vector2i = ground_layer.local_to_map(ground_layer.to_local(player.global_position))
 		is_interior_cell = _cell_in_building(cell)
-	if not is_interior_cell:
+	var is_occluding: bool = is_occluding_player(player)
+	# Detrás del edificio también se recorta: su planta alta y su tejado tapan
+	# al jugador en la proyección isométrica. Fuera y sin ocultar, el tejado
+	# vuelve a ser opaco (casas vecinas y vista desde la calle).
+	if not is_interior_cell and not is_occluding:
 		target_alpha = 1.0
 	_fade_roof(target_alpha)
-	if _pending_exit and not is_interior_cell:
+	if _pending_exit and not is_interior_cell and not is_occluding:
 		_tracked_player = null
 		_pending_exit = false
 

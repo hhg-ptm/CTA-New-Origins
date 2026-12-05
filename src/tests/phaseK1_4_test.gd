@@ -652,6 +652,45 @@ func _test_world_integration() -> void:
 			perception.memory_fade_seconds = old_fade
 		player.aim_override = Vector2.ZERO
 
+	# V3-R11: al pasar por detrás de un edificio, su planta alta y su tejado
+	# no deben tapar al jugador. Se recorta el edificio interpuesto, sin tocar
+	# las casas vecinas, y se restaura al volver a la calle delantera.
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -7)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+	_check(ground_zone.is_occluding_player(player), "Detrás de la casa la zona detecta que el edificio tapa al jugador")
+	_check(
+		not floor_one.ground_layer.visible and not floor_one.y_sort_root.visible,
+		"Detrás de la casa se oculta la planta superior que tapaba al jugador"
+	)
+	_check(roof.modulate.a < 0.05, "Detrás de la casa también se recorta el tejado")
+	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == true, "Detrás de la casa se activa el recorte de muros")
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, 0)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+	_check(not ground_zone.is_occluding_player(player), "Delante de la fachada la zona no recorta el edificio")
+	_check(floor_one.ground_layer.visible and floor_one.y_sort_root.visible, "Volver a la calle delantera restaura la planta superior")
+	_check(roof.modulate.a > 0.95, "Volver a la calle delantera restaura el tejado")
+	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Delante de la fachada los muros vuelven a estar opacos")
+	# El bar se recorta por su cuenta; la casa vecina conserva su tejado.
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(-11, -7)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(bar_zone.fade_duration + 0.1).timeout
+	_check(bar_zone.is_occluding_player(player), "Detrás del bar su zona detecta la oclusión")
+	_check(bar_roof.modulate.a < 0.05, "Detrás del bar se recorta su tejado")
+	_check(floor_one.ground_layer.visible and roof.modulate.a > 0.95, "El recorte del bar no oculta la casa vecina")
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, 0)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(0.3).timeout
+
 	world.call("set_edge_walls_enabled", true)
 	await get_tree().process_frame
 	var walls_n := floor_zero.y_sort_root.get_node("WallsN") as CanvasItem

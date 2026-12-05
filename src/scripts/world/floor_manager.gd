@@ -17,6 +17,9 @@ var _active_floor: int = 0
 var _player: PlayerController
 var _cutaway_signature: int = -2147483648
 var _is_player_indoors: bool = false
+## Edificio que se interpone entre la cámara y el jugador cuando está fuera.
+## Se recorta igual que un interior para no perder de vista al personaje.
+var _occluding_zone: InteriorZone = null
 ## Plantas que participan en el tránsito de la escalera (-1 si no hay ninguna).
 ## `_climb_target` es la que entra; `_climb_source` la que sale.
 var _climb_target: int = -1
@@ -65,7 +68,7 @@ func _process(_delta: float) -> void:
 	_refresh_interior_visibility()
 	if _player != null and _floors.has(_active_floor):
 		var active_level: FloorLevel = _floors[_active_floor]
-		var radius: float = 280.0 if _is_player_indoors else 145.0
+		var radius: float = 280.0 if (_is_player_indoors or _occluding_zone != null) else 145.0
 		active_level.update_player_cutaway(_player.global_position, radius)
 
 
@@ -274,39 +277,47 @@ func _get_zone_at_player() -> InteriorZone:
 ## arriba; las casas vecinas conservan sus plantas y tejados.
 func _refresh_interior_visibility(force: bool = false) -> void:
 	var occupied: InteriorZone = null
+	var occluding: InteriorZone = null
 	for node: Node in get_tree().get_nodes_in_group(&"interior_zones"):
 		var zone: InteriorZone = node as InteriorZone
-		if zone == null or not zone.is_occupied() or zone.floor_index != _active_floor:
+		if zone == null or zone.floor_index != _active_floor:
 			continue
-		occupied = zone
-		break
+		if occupied == null and zone.is_occupied():
+			occupied = zone
+		elif occupied == null and occluding == null and _player != null and zone.is_occluding_player(_player):
+			occluding = zone
+	# Dentro manda la ocupación real; fuera, un edificio que tape al jugador se
+	# recorta igual para que el personaje no desaparezca detrás de él.
+	var reference: InteriorZone = occupied if occupied != null else occluding
 	var cell: Vector2i = Vector2i.ZERO
-	if occupied != null and _player != null and occupied.ground_layer != null:
-		cell = occupied.ground_layer.local_to_map(occupied.ground_layer.to_local(_player.global_position))
-	var signature: int = 1 if occupied != null else 0
+	if reference != null and _player != null and reference.ground_layer != null:
+		cell = reference.ground_layer.local_to_map(reference.ground_layer.to_local(_player.global_position))
+	var signature: int = (1 if occupied != null else 0) * 3 + (1 if occluding != null else 0)
 	signature = signature * 131 + _active_floor
 	signature = signature * 131 + cell.x
 	signature = signature * 131 + cell.y
-	if occupied != null:
-		signature = signature * 131 + occupied.footprint.position.x
-		signature = signature * 131 + occupied.footprint.position.y
+	if reference != null:
+		signature = signature * 131 + reference.footprint.position.x
+		signature = signature * 131 + reference.footprint.position.y
 	if not force and signature == _cutaway_signature:
 		return
 	_cutaway_signature = signature
+	_occluding_zone = occluding
 	_is_player_indoors = (occupied != null)
 	for idx: int in _floors.keys():
 		var level: FloorLevel = _floors[idx]
 		var hidden: bool = false
-		if occupied != null and level.floor_index > _active_floor and level.room_grid != null:
-			hidden = _building_continues_on_floor(level, occupied)
+		if reference != null and level.floor_index > _active_floor and level.room_grid != null:
+			hidden = _building_continues_on_floor(level, reference)
 		# La planta que se está revelando al subir debe permanecer visible aunque
 		# el jugador siga dentro de la planta inferior.
 		if level.floor_index == _climb_target:
 			hidden = false
 		level.set_floor_hidden(hidden)
-		# El recorte de muros solo se aplica dentro del edificio ocupado y en la
-		# planta activa. Fuera se ven las paredes completas.
-		level.set_cutaway_enabled(occupied != null and level.floor_index == _active_floor)
+		# El recorte de muros se aplica dentro del edificio ocupado o cuando el
+		# edificio tapa al jugador, y siempre en la planta activa. En la calle,
+		# delante de la fachada, las paredes siguen completas.
+		level.set_cutaway_enabled(reference != null and level.floor_index == _active_floor)
 
 
 ## ¿El edificio ocupado tiene contenido en esta planta superior? Se comprueba
