@@ -1,28 +1,27 @@
-# Última actualización: K1.4-V3-R9 — fundido en ambas plantas y visión día/noche
+# Última actualización: K1.4-V3-R10 — escalera interior y cámara sin tirón
 
-R9 responde a lo que pediste después de R8:
+R10 responde a lo que pediste después de R9:
 
-- **La planta de abajo también se funde.** Al subir, la planta superior entra poco a poco y la inferior (suelo, muros y muebles de la vivienda) sale a la vez. Al bajar ocurre lo mismo al revés. La calle, la plaza y las casas vecinas no desaparecen: el fundido se limita a la huella de la vivienda.
-- **La visión ya no hace que todo parezca noche.** De día el mundo se ve completo y el velo apenas se nota; de noche oscurece en azul, pero la escena sigue legible y hay un círculo suave alrededor del personaje, en vez de un cono negro duro. Es el comportamiento que se ve en las capturas públicas de Project Zomboid; el código y el shader siguen siendo propios, no se ha copiado nada del juego.
-- El mobiliario, las puertas y las ventanas de dentro de la casa también se funden con su planta. La farola, los objetos y los NPC de la calle conservan su aspecto normal.
+- **La escalera ya no se ve por fuera de la casa.** Cada planta dibujaba su copia del tramo; la de planta alta se pintaba sobre la fachada cuando estabas en la calle. Ahora solo se dibuja la copia de la planta activa: desde la calle no hay escalera colgada y dentro de la casa el tramo sigue viéndose.
+- **Subir y bajar ya no pega un tirón al final.** La cámara colgaba del jugador y se reparentaba al cambiar de planta, lo que reiniciaba su suavizado y resolvía de golpe el retraso acumulado en la rampa. Ahora la cámara vive en un padre estable y sigue al jugador a mano: en la medición de esta ejecución el cambio de planta mueve la cámara 4,75 px al subir y 4,74 px al bajar, menos que un paso normal (6,65 px).
 
-Resultados de esta ejecución: `phaseK1_4` **105/0**, `phaseK1_3b` **25/0**, `tools/verify.ps1` **VERIFY: ALL PASS** y `main.tscn` arranca sin errores. Informe: `reports/K1.4-V3-R9/REPORT.md`. Capturas inspeccionadas fuera de Git en `C:\Users\cerbe\AppData\Local\Temp\opencode\`: `r11_main_ascent_050b.png`, `r11_ascend_050c.png`, `r11_descend_050b.png`, `r11_reveal_f0_00b/05b/10b.png`, `r11_reveal_f1_050b.png`, `r11_day_0800b.png` y `r11_night_2200b.png`.
+Resultados de esta ejecución: `phaseK1_4` **110/0**, `phaseK1_3b` **25/0**, `tools/verify.ps1` **VERIFY: ALL PASS** y `main.tscn` arranca sin errores. Informe: `reports/K1.4-V3-R10/REPORT.md`. Capturas inspeccionadas fuera de Git en `C:\Users\cerbe\AppData\Local\Temp\opencode\`: `r12_final_outside_a/b/c.png` (tres fachadas sin escalera), `r12_final_floor1.png` y `r12_final_ascent.png`.
 
 ## CÓMO PROBARLO
 
 Abre el proyecto en Godot 4.7.2 desde esta misma carpeta (o haz `git pull origin main` si usas otra copia), pulsa **F5** y elige **Nueva partida**. No toques la tecla **7**.
 
-1. **¿Sí/No?** Empiezas a las 08:00 y sales a la calle: ¿el mundo se ve claramente iluminado, sin esa sensación de noche permanente?
-2. **¿Sí/No?** Entra en la casa y sube la escalera caminando: ¿la planta de arriba va apareciendo poco a poco **y** la de abajo se va fundiendo a la vez, mientras la calle y la farola siguen visibles?
-3. **¿Sí/No?** Desde la planta 1 baja la escalera caminando: ¿la planta baja va apareciendo gradualmente y la superior se funde, sin teletransporte y sin caer por el hueco? ¿Al terminar, las dos vuelven a verse opacas?
-4. **¿Sí/No?** Pulsa **T** dos veces (el HUD pasa a **x90**) y espera unos 10 segundos hasta que la hora se acerque a las 22:00; pulsa **T** otra vez para volver a x1: ¿la noche se ve oscura pero legible, con un círculo suave alrededor del personaje y sin un cono negro que borre el resto?
-5. **¿Sí/No?** Mira a un lado y luego gira la vista: ¿lo ya visto queda unos segundos en penumbra y después se apaga, y siguen funcionando puertas, ventanas, tejado, HUD y cambio de planta?
+1. **¿Sí/No?** Desde la calle, rodea la casa mirando las tres fachadas: ¿la escalera ya no aparece colgada de la pared exterior?
+2. **¿Sí/No?** Entra en la casa y sube la escalera caminando (sin pulsar [E]): ¿al llegar arriba el encuadre ya no pega un tirón ni un salto brusco?
+3. **¿Sí/No?** Baja la escalera caminando: ¿al llegar abajo tampoco hay tirón, y el cambio de planta se siente continuo?
+4. **¿Sí/No?** Dentro de la casa, en planta 0 y en planta 1, ¿la escalera se sigue viendo y se puede recorrer con normalidad?
+5. **¿Sí/No?** ¿El fundido de ambas plantas y la visión de día/noche de R9 siguen funcionando como antes?
 
 Responde `OK V3` solo si las cinco son sí. Si falla alguna, indica el número y qué viste. No continúo con K1.5 antes de `OK V3`.
 
 ## Notas
 
-- El fundido de la planta 0 está limitado a la vivienda para no borrar la calle. Si ves que desaparece algo fuera de la casa, dímelo: sería un fallo de la máscara.
-- De noche todavía no hay farolas con charcos de luz cálida como en PZ; eso entra en la iluminación de K1.5. La noche actual usa oscuridad azulada ambiental más el círculo suave del personaje.
-- La memoria visual dura unos 2,5 s y tarda otros 1,8 s en fundirse. Si de día el velo te parece excesivo o demasiado plano, se puede ajustar.
+- La cámara se cuelga del `YSortRoot` de la planta inicial para no salir del árbol al reparentar al jugador. Es una solución estable en este mundo de dos plantas; si en el futuro ese nodo pudiera ocultarse, se movería a un ancla propia del mundo.
+- Los 4,75 px del cambio de planta vienen del 3 % final del tramo que se resuelve al pisar el rellano; es menos que un paso normal y no debería notarse, pero la validación final es tuya.
+- El resto de V3 no cambió: fundido simétrico de plantas, visión según la hora, memoria visual, puertas, ventanas, tejado y HUD siguen igual.
 - Las capturas de esta ejecución están en la carpeta temporal indicada; no se suben al repositorio.

@@ -208,7 +208,9 @@ func _restore_masked_content_alpha() -> void:
 ## ¿Es un objeto de interior que debe fundirse con la planta? Se excluyen el
 ## jugador, la escalera y las capas de muro (su alfa lo lleva el shader).
 func _is_maskable_content(child: Node) -> bool:
-	if child is PlayerController or child is StairsInteractable:
+	# La cámara cuelga de este YSortRoot para sobrevivir al cambio de planta;
+	# no es contenido de la vivienda y no debe participar en el fundido.
+	if child is PlayerController or child is StairsInteractable or child is Camera2D:
 		return false
 	if child.name == &"WallsLayer" or child.name == &"WallsN" or child.name == &"WallsW":
 		return false

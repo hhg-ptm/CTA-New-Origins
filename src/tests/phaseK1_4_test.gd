@@ -320,6 +320,23 @@ func _test_world_integration() -> void:
 	var stairs_up: StairsInteractable = floor_zero.get_node("YSortRoot/StairsUp") as StairsInteractable
 	var stairs_down: StairsInteractable = floor_one.get_node("YSortRoot/StairsDown") as StairsInteractable
 	_check(stairs_up != null and stairs_down != null, "El mundo de prueba conecta rampas físicas en ambas plantas")
+	# V3-R10: la escalera es interior. Solo se dibuja el tramo de la planta
+	# activa; así, desde la calle, la rampa alta no cuelga de la fachada.
+	var stairs_up_visual: Node2D = stairs_up.get_visual_root() if stairs_up != null else null
+	var stairs_down_visual: Node2D = stairs_down.get_visual_root() if stairs_down != null else null
+	_check(
+		player.current_floor == 0 and stairs_up_visual != null and stairs_up_visual.visible
+		and stairs_down_visual != null and not stairs_down_visual.visible,
+		"En planta 0 se ve la rampa baja y se oculta la alta (sin escalera exterior)"
+	)
+	# V3-R10: la cámara vive en un padre estable. Si colgara del jugador, el
+	# reparentado al cambiar de planta reiniciaría su suavizado y daría un tirón.
+	var camera: Camera2D = get_viewport().get_camera_2d()
+	var camera_parent: Node = camera.get_parent() if camera != null else null
+	_check(
+		camera != null and camera_parent != null and camera_parent != player,
+		"La cámara cuelga de un padre estable, no del jugador que cambia de planta"
+	)
 	manager.auto_fall_enabled = true
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -2)))
 	player.velocity = Vector2.ZERO
@@ -411,6 +428,15 @@ func _test_world_integration() -> void:
 		"Al llegar al extremo de la rampa se sube a planta 1"
 	)
 	_check(
+		stairs_up_visual != null and not stairs_up_visual.visible
+		and stairs_down_visual != null and stairs_down_visual.visible,
+		"Al subir se oculta la rampa baja y se muestra la alta (sin pop de geometría)"
+	)
+	_check(
+		camera != null and camera.get_parent() == camera_parent and camera.get_parent() != player,
+		"Al cambiar de planta la cámara conserva su padre estable (sin reiniciar suavizado)"
+	)
+	_check(
 		player.position.distance_to(exit_local) < 1.0,
 		"El cambio de planta conserva la posición local (sin salto)"
 	)
@@ -488,6 +514,11 @@ func _test_world_integration() -> void:
 	_check(
 		player.current_floor == 0 and manager.get_active_floor_index() == 0,
 		"Al llegar al extremo de bajada se vuelve a planta 0"
+	)
+	_check(
+		stairs_up_visual != null and stairs_up_visual.visible
+		and stairs_down_visual != null and not stairs_down_visual.visible,
+		"Al bajar se vuelve a mostrar la rampa baja y se oculta la alta"
 	)
 	_check(
 		player.position.distance_to(down_exit_local) < 1.0,

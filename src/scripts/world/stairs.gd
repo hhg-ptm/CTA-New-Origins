@@ -136,6 +136,10 @@ func _build_visual_steps() -> void:
 	_visual_root.name = "StairsVisual"
 	_visual_root.z_index = -1
 	_visual_root.position = position
+	# La escalera es interior: solo se dibuja cuando su planta está activa.
+	# Así, desde la calle no se ve la rampa de la planta alta colgada de la
+	# fachada; al entrar en cada planta, su tramo vuelve a mostrarse.
+	_visual_root.visible = false
 	get_parent().add_child(_visual_root)
 
 	# La anchura de un peldaño es la arista de una baldosa (eje X del mapa);
@@ -311,6 +315,8 @@ func get_prompt_text() -> String:
 func set_floor_active(active: bool) -> void:
 	monitoring = active
 	_set_rails_active(active)
+	if _visual_root != null:
+		_visual_root.visible = active
 	if not active:
 		_clear_tracking()
 

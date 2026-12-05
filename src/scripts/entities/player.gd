@@ -74,6 +74,7 @@ func _ready() -> void:
 	_base_camera_pos = _camera.position
 	_base_shadow_scale = _shadow.scale
 	_base_shadow_alpha = _shadow.color.a
+	_detach_camera()
 
 
 ## Desplaza solo la parte visual (sprite, luces y cámara) para que el jugador
@@ -84,7 +85,6 @@ func set_visual_height_offset(offset: float) -> void:
 	_vision.position.y = _base_vision_pos.y + offset
 	_flashlight.position.y = _base_flashlight_pos.y + offset
 	_ambient_glow.position.y = _base_ambient_pos.y + offset
-	_camera.position.y = _base_camera_pos.y + offset
 	# La sombra se queda en el plano: al subir por la rampa o caer, su tamaño
 	# y opacidad se reducen para no parecer una mancha pegada al personaje.
 	var height_ratio: float = clampf(absf(offset) / IsoConfig.LEVEL_HEIGHT_PX, 0.0, 1.5)
@@ -96,6 +96,26 @@ func set_visual_height_offset(offset: float) -> void:
 
 func get_visual_height_offset() -> float:
 	return _visual_height
+
+
+## La cámara no puede colgar del jugador: al cambiar de planta el jugador se
+## reparenta y la cámara saldría del árbol, reiniciando su suavizado. Ese
+## reinicio resolvía de golpe el retraso acumulado durante la rampa y se veía
+## como un tirón. Se cuelga de un padre estable y se sigue a mano.
+func _detach_camera() -> void:
+	if _camera == null:
+		return
+	var stable_parent: Node = get_parent()
+	if stable_parent == null or _camera.get_parent() == stable_parent:
+		return
+	_camera.reparent(stable_parent)
+	_camera.global_position = global_position + _base_camera_pos
+
+
+func _process(_delta: float) -> void:
+	if _camera == null or not _camera.is_inside_tree():
+		return
+	_camera.global_position = global_position + _base_camera_pos + Vector2(0.0, _visual_height)
 
 
 ## Bloquea el control mientras dura una caída o transición.

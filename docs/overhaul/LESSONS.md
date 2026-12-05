@@ -69,3 +69,10 @@
 - Para fundir una planta que comparte capa con la calle (planta 0) hay que enmascarar por huella de vivienda en el shader del suelo y de los muros. Si la máscara queda vacía, usar una huella de emergencia alrededor del jugador; nunca dejar que el fundido caiga sobre toda la capa.
 - El mobiliario/puertas/ventanas se funden por hijo directo y solo si su celda cae dentro de la huella. Excluir jugador, escalera y capas de muro evita dobles alfas y que la escalera desaparezca en pleno tránsito.
 - La revelación se calcula en `_process`; una prueba que solo espera `physics_frame` puede leer el estado anterior. Esperar también fotogramas de proceso hace determinista la comprobación sin cambiar el comportamiento del juego.
+
+
+## Escalera exterior y cámara al cambiar de planta (K1.4-V3-R10)
+- Dos copias visuales del mismo tramo, una por planta, no son equivalentes si cada una vive en una banda `z` distinta: la copia de la planta alta se pinta sobre la fachada de la planta baja aunque esté físicamente dentro. La oclusión de la planta baja no basta; el tramo debe dibujarse solo cuando su planta está activa.
+- Reparentar al jugador lo saca y lo vuelve a meter en el árbol, y con él a todos sus hijos. Una `Camera2D` hija reinicia su suavizado en ese reenganche: el retraso acumulado durante una rampa vertical se resuelve de golpe y se ve como tirón. Sacar la cámara a un padre estable y seguirla en `_process` (posición del jugador + offset base + altura visual) evita el reinicio.
+- Si la cámara pasa a colgar del `YSortRoot`, hay que excluirla del fundido de mobiliario: es un `CanvasItem` más y, si no, su alfa entra en la lista de contenido interior.
+- Para medir continuidad de cámara no se deben guardar PNG dentro del bucle de medición. Guardar la imagen alarga algunos fotogramas y el suavizado resuelve más retraso del normal, produciendo un salto falso (se midieron 31 px que desaparecieron al medir sin capturas y con `--fixed-fps`).
