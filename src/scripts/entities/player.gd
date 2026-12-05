@@ -93,7 +93,7 @@ func _exit_tree() -> void:
 
 ## Crea la copia del sprite que se pintará por encima de la casa cuando esta
 ## tape al jugador. NO es hijo del jugador (si lo fuera, el Y-sort del jugador
-## lo metería detrás de la casa). Se cuelga de la raíz del mundo y se posiciona
+## lo metería detrás de la casa). Se cuelga de la escena actual y se posiciona
 ## en global_position cada frame.
 func _build_xray_sprite() -> void:
 	_xray_sprite = Sprite2D.new()
@@ -111,8 +111,12 @@ func _build_xray_sprite() -> void:
 	_xray_sprite.z_index = XRAY_Z
 	_xray_sprite.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	_xray_sprite.visible = false
-	# Colgar de la raíz de la escena (mismo nivel que FloorManager / YSortRoot)
-	get_tree().root.add_child(_xray_sprite)
+	# Colgar de la escena actual (no del Viewport root), al nivel de YSortRoot
+	var scene_root: Node = get_tree().current_scene
+	if scene_root != null:
+		scene_root.add_child(_xray_sprite)
+	else:
+		add_child(_xray_sprite)  # fallback: si falla, al menos será hijo del jugador
 
 
 ## FloorManager la enciende cuando un edificio se interpone entre la cámara y
@@ -182,9 +186,8 @@ func _sync_xray_sprite(delta: float) -> void:
 	_xray_sprite.scale = _sprite.scale
 	_xray_sprite.flip_h = _sprite.flip_h
 	_xray_sprite.flip_v = _sprite.flip_v
-	# Posición global: el sprite del jugador está en _sprite.position (local al jugador)
-	# pero el offset visual (_visual_height) se aplica a _sprite.position.y
-	_xray_sprite.global_position = global_position + _sprite.position
+	# Usar la posición global del sprite real (incluye offset de rampa/caída)
+	_xray_sprite.global_position = _sprite.global_position
 	var color: Color = _xray_sprite.modulate
 	var target_alpha: float = XRAY_ALPHA if _xray_visible else 0.0
 	color.a = move_toward(color.a, target_alpha, delta * 6.0)
