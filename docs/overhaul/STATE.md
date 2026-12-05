@@ -2,7 +2,24 @@
 
 ## Tarea actual
 
-K1.4-V3-R12: el usuario rechazó R11 porque al pasar por detrás la casa seguía tapando al personaje y, además, se veía el interior desde fuera. R11 abría el edificio (ocultaba la planta alta, fundía el tejado y recortaba muros) y su detección por profundidad `x+y` no cubría el lado norte real (`3,-6`). R12 mantiene la casa completamente opaca y dibuja una silueta translúcida del jugador por encima (`z=3999`, bajo el velo de percepción `z=4000`). La oclusión se detecta por las caras traseras (norte u oeste), columna de pantalla con una celda de margen para el alero y altura proyectada del edificio; delante de la fachada no hay silueta. El cutaway y el fundido de tejado vuelven a depender solo de estar dentro del edificio. Suite K1.4 **129/0** (19 comprobaciones nuevas), K1.3b **25/0**, `tools/verify.ps1` **VERIFY: ALL PASS** y `main.tscn` exit 0. Capturas `r15_behind_3_-6`, `r15_behind_1_-6`, `r15_behind_3_-7`, `r16_edge_6_-6`, `r16_edge_3_-9`, `r15_front`, `r15_inside` y `r15_bar` inspeccionadas. Informe: `reports/K1.4-V3-R12/REPORT.md`. V3 pendiente de la validación de R12; no iniciar K1.5 antes de `OK V3`.
+K1.5: LightGrid + DayNightCanvas + FieldOfView conectados al render. Se retira el degradado radial; interiores oscuros. → PUERTA V4.
+
+### Fallo en K1.4-V3-R12 (occlusion cutaway estilo PZ)
+
+**Problema:** La implementación de *occlusion cutaway* (funde paredes traseras y tejado al pasar detrás del edificio, estilo Project Zomboid) **no funciona correctamente**.
+
+**Intentos:**
+1. **Silueta x-ray** (commit `589a7aa`, `b3d9e33`): Sprite copia del jugador a z=3999. Fallo: se veía igual, el jugador seguía tapado.
+2. **Occlusion cutaway v1** (commit `0aee562`): Shader funde paredes con `dy < -threshold` dentro de la huella. Fallo: fundía toda la casa (incluida fachada), no solo caras norte/oeste.
+3. **Occlusion cutaway v2** (commit `dad0003`): Shader detecta caras N/O por coordenadas de tile (`tile.y == min_y` o `tile.x == min_x`). Fallo: la casa de abajo se desvanece porque el shader funde según hacia dónde mira el personaje, no según la geometría del edificio.
+
+**Causa raíz no resuelta:** El shader recibe la posición mundo de cada píxel/pieza y la convierte a coordenadas de tile. Pero la condición `tile.y == min_y` (cara norte) se cumple para **todas las piezas cuyo centro cae en esa fila de tiles**, incluyendo muros interiores, muebles, y la pared sur si la conversión de coordenadas tiene offset. Además, el *cutaway interior* (cuando el jugador está DENTRO) y el *occlusion cutaway* (cuando está FUERA detrás) comparten el mismo shader y radio, y sus condiciones de distancia (`dy > threshold` vs detección por tile) entran en conflicto.
+
+**Evidencia:** Captura del usuario muestra que al estar detrás de la casa, se funde la planta baja completa (fachada incluida) y se ve el interior, en lugar de fundir solo el tejado y la pared norte.
+
+**Tests:** `tools/verify.ps1` **ALL PASS** (129/0 en K1.4) porque los tests solo verifican flags lógicos (`is_occluding_player`, footprint), no el resultado visual real en pantalla.
+
+**Estado:** **BLOQUEADO**. Requiere rediseño del enfoque (posible solución: máscara de textura por edificio generada en CPU, o segundo pass de render, o separar shader de muros-edge del TileMapLayer legacy). El usuario indicó pasar a la siguiente tarea.
 
 ## Hecho y evidencia
 
