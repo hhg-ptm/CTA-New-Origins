@@ -652,39 +652,80 @@ func _test_world_integration() -> void:
 			perception.memory_fade_seconds = old_fade
 		player.aim_override = Vector2.ZERO
 
-	# V3-R11: al pasar por detrás de un edificio, su planta alta y su tejado
-	# no deben tapar al jugador. Se recorta el edificio interpuesto, sin tocar
-	# las casas vecinas, y se restaura al volver a la calle delantera.
-	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(2, -7)))
+	# V3-R12: al pasar por detrás de la casa el edificio NO se abre (no se ve el
+	# interior desde la calle). En su lugar se dibuja una silueta del jugador por
+	# encima, así que la casa sigue opaca y el personaje no desaparece.
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, -6)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
 	_check(ground_zone.is_occluding_player(player), "Detrás de la casa la zona detecta que el edificio tapa al jugador")
+	_check(player.is_xray_visible(), "Detrás de la casa se enciende la silueta del jugador")
 	_check(
-		not floor_one.ground_layer.visible and not floor_one.y_sort_root.visible,
-		"Detrás de la casa se oculta la planta superior que tapaba al jugador"
+		floor_one.ground_layer.visible and floor_one.y_sort_root.visible,
+		"Detrás de la casa NO se oculta la planta superior"
 	)
-	_check(roof.modulate.a < 0.05, "Detrás de la casa también se recorta el tejado")
-	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == true, "Detrás de la casa se activa el recorte de muros")
+	_check(roof.modulate.a > 0.95, "Detrás de la casa NO se funde el tejado")
+	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Detrás de la casa NO se abren los muros")
+	# El lateral oeste es el caso que antes revelaba el interior: ahora debe
+	# mantener la casa cerrada y limitarse a la silueta.
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(1, -6)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+	_check(ground_zone.is_occluding_player(player), "También por el lateral oeste se detecta la oclusión")
+	_check(player.is_xray_visible(), "También por el lateral oeste se enciende la silueta")
+	_check(
+		floor_one.ground_layer.visible and roof.modulate.a > 0.95,
+		"El lateral oeste tampoco revela el interior de la casa"
+	)
+	# La esquina noreste también debe cubrirse: el alero y las piezas de muro
+	# sobresalen del rombo teórico y dejaban al jugador medio tapado.
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(6, -6)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(0.2).timeout
+	_check(
+		ground_zone.is_occluding_player(player) and player.is_xray_visible(),
+		"La esquina noreste también enciende la silueta"
+	)
+	# Delante de la fachada no hay oclusión ni silueta.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, 0)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
-	_check(not ground_zone.is_occluding_player(player), "Delante de la fachada la zona no recorta el edificio")
-	_check(floor_one.ground_layer.visible and floor_one.y_sort_root.visible, "Volver a la calle delantera restaura la planta superior")
-	_check(roof.modulate.a > 0.95, "Volver a la calle delantera restaura el tejado")
-	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Delante de la fachada los muros vuelven a estar opacos")
-	# El bar se recorta por su cuenta; la casa vecina conserva su tejado.
+	_check(not ground_zone.is_occluding_player(player), "Delante de la fachada la zona no detecta oclusión")
+	_check(not player.is_xray_visible(), "Delante de la fachada no se dibuja la silueta")
+	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Delante de la fachada los muros siguen opacos")
+	# Desde el este el jugador está por delante del edificio, no detrás.
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(7, -3)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(0.2).timeout
+	_check(not ground_zone.is_occluding_player(player) and not player.is_xray_visible(), "Desde el este no se dibuja silueta")
+	# El bar se detecta por su cuenta; la casa vecina sigue cerrada.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(-11, -7)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(bar_zone.fade_duration + 0.1).timeout
 	_check(bar_zone.is_occluding_player(player), "Detrás del bar su zona detecta la oclusión")
-	_check(bar_roof.modulate.a < 0.05, "Detrás del bar se recorta su tejado")
-	_check(floor_one.ground_layer.visible and roof.modulate.a > 0.95, "El recorte del bar no oculta la casa vecina")
+	_check(player.is_xray_visible(), "Detrás del bar también se enciende la silueta")
+	_check(bar_roof.modulate.a > 0.95, "Detrás del bar NO se funde su tejado")
+	_check(floor_one.ground_layer.visible and roof.modulate.a > 0.95, "El bar no abre ni oculta la casa vecina")
+	# Dentro de la casa sigue mandando el recorte de interiores y no hay silueta.
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, -3)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+	_check(ground_zone.is_occupied() and not player.is_xray_visible(), "Dentro de la casa no se dibuja la silueta")
+	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == true, "Dentro de la casa sigue activo el recorte interior")
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, 0)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):

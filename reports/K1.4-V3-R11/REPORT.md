@@ -2,7 +2,10 @@
 
 Fecha: 2026-12-05
 Base: `28ef7b6` (K1.4-V3-R10)
-Estado: **pendiente de validación visual del usuario**. No iniciar K1.5 antes de `OK V3`.
+Estado: **sustituido por R12** (`reports/K1.4-V3-R12/REPORT.md`). El recorte del
+edificio desde fuera revelaba el interior de la casa y su detección no cubría el
+camino real por detrás; R12 mantiene la casa opaca y dibuja una silueta del
+jugador por encima.
 
 ## Observación del usuario que origina R11
 

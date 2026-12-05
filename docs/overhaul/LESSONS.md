@@ -77,9 +77,9 @@
 - Si la cámara pasa a colgar del `YSortRoot`, hay que excluirla del fundido de mobiliario: es un `CanvasItem` más y, si no, su alfa entra en la lista de contenido interior.
 - Para medir continuidad de cámara no se deben guardar PNG dentro del bucle de medición. Guardar la imagen alarga algunos fotogramas y el suavizado resuelve más retraso del normal, produciendo un salto falso (se midieron 31 px que desaparecieron al medir sin capturas y con `--fixed-fps`).
 
-## Oclusión del edificio por detrás (K1.4-V3-R11)
-- Que un edificio tape al jugador no se arregla ocultando solo muros y tejado: la losa de suelo de la planta superior vive en una banda `z` más alta y se pinta por encima del jugador de la planta baja. Hay que ocultar también esa planta, igual que se hace al entrar en el edificio.
-- Subir el `z` del jugador para que se vea por encima de la casa no es una solución: parece que flota sobre el tejado y rompe la profundidad. El recorte correcto es ocultar la planta alta del edificio interpuesto y fundir su tejado.
-- La oclusión exterior se decide por proyección isométrica: profundidad `x+y` menor que la esquina trasera de la huella, columna de pantalla `x-y` dentro del ancho del rombo y distancia detrás menor que la altura proyectada del edificio. Así no se recorta una casa lejana que ya no tapa nada.
-- El recorte debe ser por edificio, no global: el bar y la casa comparten la capa de tejado de la planta 0. La zona interior es la dueña de fundir su propio tejado; el manager solo decide qué plantas ocultar y qué cutaway activar.
-- La validación no puede limitarse a una captura fija: hay que comprobar el estado contrario (delante de la fachada) para asegurar que la casa recupera tejado, planta alta y muros opacos.
+## Oclusión del edificio por detrás (K1.4-V3-R11 → R12)
+- Que un edificio tape al jugador no se arregla ocultando muros y tejado: la losa del piso superior vive en una banda `z` más alta y se pinta por encima del jugador de planta 0. Pero ocultar esa planta para verlo abre la casa y enseña el interior desde la calle; R11 lo hizo y el usuario lo rechazó.
+- La solución que mantiene la casa cerrada es una silueta del jugador por encima del edificio (z 3999, bajo el velo de percepción en 4000). No se abre el edificio y no se sube el `z` del jugador: flotaría sobre el tejado.
+- Para decidir si un edificio tapa al jugador no sirve comparar la profundidad `x+y` con la esquina trasera: en `(3,-6)` da -3 frente a -4 y no detecta el lado norte. Hay que usar las caras: norte (`y < min_y`) u oeste (`x < min_x`), y después la columna de pantalla `x-y` con una celda de margen para el alero y la altura proyectada.
+- La silueta solo resuelve el síntoma visual; el recorte interior y el fundido de tejado deben seguir dependiendo exclusivamente de estar dentro del edificio.
+- Validar con capturas en varios puntos del camino, no una sola: centro del lado norte, lateral oeste y esquina noreste, además del estado contrario delante de la fachada.

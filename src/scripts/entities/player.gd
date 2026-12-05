@@ -27,9 +27,17 @@ var current_vehicle: Vehicle = null
 ## `global_position`: la lógica de celdas y plantas sigue usando el plano.
 var _visual_height: float = 0.0
 var _movement_locked: bool = false
+## Silueta «de rayos X» que se dibuja sobre una casa opaca cuando el jugador
+## camina por detrás y el edificio lo tapa. No abre el edificio ni enseña su
+## interior: repite el sprite del jugador por encima de todo con alfa reducida.
+const XRAY_ALPHA: float = 0.72
+const XRAY_Z: int = 3999
 ## Permite fijar la dirección de mirada en pruebas y capturas sin depender del
 ## ratón. En juego normal queda en cero y manda el cursor.
 var aim_override: Vector2 = Vector2.ZERO
+
+var _xray_visible: bool = false
+var _xray_sprite: Sprite2D
 
 var _step_timer: float = 0.0
 var _nearby_interactables: Array[Interactable] = []
@@ -74,7 +82,40 @@ func _ready() -> void:
 	_base_camera_pos = _camera.position
 	_base_shadow_scale = _shadow.scale
 	_base_shadow_alpha = _shadow.color.a
+	_build_xray_sprite()
 	_detach_camera()
+
+
+## Crea la copia del sprite que se pintará por encima de la casa cuando esta
+## tape al jugador. Se mantiene oculta hasta que FloorManager detecta oclusión.
+func _build_xray_sprite() -> void:
+	_xray_sprite = Sprite2D.new()
+	_xray_sprite.name = &"XraySprite"
+	_xray_sprite.texture = _sprite.texture
+	_xray_sprite.hframes = _sprite.hframes
+	_xray_sprite.vframes = _sprite.vframes
+	_xray_sprite.frame = _sprite.frame
+	_xray_sprite.offset = _sprite.offset
+	_xray_sprite.centered = _sprite.centered
+	_xray_sprite.flip_h = _sprite.flip_h
+	_xray_sprite.flip_v = _sprite.flip_v
+	_xray_sprite.scale = _sprite.scale
+	_xray_sprite.position = _sprite.position
+	_xray_sprite.z_as_relative = false
+	_xray_sprite.z_index = XRAY_Z
+	_xray_sprite.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	_xray_sprite.visible = false
+	add_child(_xray_sprite)
+
+
+## FloorManager la enciende cuando un edificio se interpone entre la cámara y
+## el jugador. La casa no se recorta; solo se ve esta silueta por encima.
+func set_xray_visible(visible: bool) -> void:
+	_xray_visible = visible
+
+
+func is_xray_visible() -> bool:
+	return _xray_visible
 
 
 ## Desplaza solo la parte visual (sprite, luces y cámara) para que el jugador
@@ -112,10 +153,33 @@ func _detach_camera() -> void:
 	_camera.global_position = global_position + _base_camera_pos
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_sync_xray_sprite(delta)
 	if _camera == null or not _camera.is_inside_tree():
 		return
 	_camera.global_position = global_position + _base_camera_pos + Vector2(0.0, _visual_height)
+
+
+## Mantiene la silueta alineada con el sprite real (incluido el offset de la
+## rampa) y la funde al aparecer o desaparecer. z=3999 la deja sobre las plantas
+## y los tejados, pero por debajo del velo de percepción (z=4000).
+func _sync_xray_sprite(delta: float) -> void:
+	if _xray_sprite == null or _sprite == null:
+		return
+	_xray_sprite.texture = _sprite.texture
+	_xray_sprite.hframes = _sprite.hframes
+	_xray_sprite.vframes = _sprite.vframes
+	_xray_sprite.frame = _sprite.frame
+	_xray_sprite.offset = _sprite.offset
+	_xray_sprite.scale = _sprite.scale
+	_xray_sprite.flip_h = _sprite.flip_h
+	_xray_sprite.flip_v = _sprite.flip_v
+	_xray_sprite.position = _sprite.position
+	var color: Color = _xray_sprite.modulate
+	var target_alpha: float = XRAY_ALPHA if _xray_visible else 0.0
+	color.a = move_toward(color.a, target_alpha, delta * 6.0)
+	_xray_sprite.modulate = color
+	_xray_sprite.visible = color.a > 0.01
 
 
 ## Bloquea el control mientras dura una caída o transición.
