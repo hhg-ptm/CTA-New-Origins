@@ -1,14 +1,14 @@
 [gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/entities/player.gd" id="1_player"]
-[ext_resource type="Texture2D" path="res://assets/sprites/player_placeholder_8dir.png" id="2_sprite"]
-[ext_resource type="Script" path="res://scripts/core/iso_camera.gd" id="3_camera"]
-[ext_resource type="Script" path="res://scripts/systems/vision_component.gd" id="4_vision"]
-[ext_resource type="Script" path="res://scripts/systems/inventory_component.gd" id="5_inventory"]
-[ext_resource type="Script" path="res://scripts/systems/needs_component.gd" id="6_needs"]
-[ext_resource type="Script" path="res://scripts/systems/body_health_component.gd" id="7_body"]
-[ext_resource type="Script" path="res://scripts/systems/equipment_component.gd" id="8_equip"]
-[ext_resource type="Script" path="res://scripts/systems/skills_component.gd" id="9_skills"]
+[ext_resource type="Script" path="res://scripts/core/iso_camera.gd" id="2_camera"]
+[ext_resource type="Script" path="res://scripts/systems/vision_component.gd" id="3_vision"]
+[ext_resource type="Script" path="res://scripts/systems/inventory_component.gd" id="4_inventory"]
+[ext_resource type="Script" path="res://scripts/systems/needs_component.gd" id="5_needs"]
+[ext_resource type="Script" path="res://scripts/systems/body_health_component.gd" id="6_body"]
+[ext_resource type="Script" path="res://scripts/systems/equipment_component.gd" id="7_equip"]
+[ext_resource type="Script" path="res://scripts/systems/skills_component.gd" id="8_skills"]
+[ext_resource type="Script" path="res://scripts/render/character_viewport.gd" id="9_char_vp"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_feet"]
 radius = 12.0
@@ -27,10 +27,9 @@ z_index = -1
 color = Color(0, 0, 0, 0.28)
 polygon = PackedVector2Array(-18, 0, -12, -6, 0, -9, 12, -6, 18, 0, 12, 6, 0, 9, -12, 6)
 
-[node name="Sprite2D" type="Sprite2D" parent="."]
-texture = ExtResource("2_sprite")
+[node name="CharacterSprite" type="Sprite2D" parent="."]
 offset = Vector2(0, -20)
-hframes = 8
+centered = true
 frame = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
@@ -46,7 +45,7 @@ shape = SubResource("CircleShape2D_interact")
 
 [node name="VisionComponent" type="Node2D" parent="."]
 position = Vector2(0, -14)
-script = ExtResource("4_vision")
+script = ExtResource("3_vision")
 
 [node name="Flashlight" type="PointLight2D" parent="."]
 position = Vector2(0, -14)
@@ -59,19 +58,19 @@ texture_scale = 2.0
 
 
 [node name="InventoryComponent" type="Node" parent="."]
-script = ExtResource("5_inventory")
+script = ExtResource("4_inventory")
 
 [node name="NeedsComponent" type="Node" parent="."]
-script = ExtResource("6_needs")
+script = ExtResource("5_needs")
 
 [node name="BodyHealthComponent" type="Node" parent="."]
-script = ExtResource("7_body")
+script = ExtResource("6_body")
 
 [node name="EquipmentComponent" type="Node" parent="."]
-script = ExtResource("8_equip")
+script = ExtResource("7_equip")
 
 [node name="SkillsComponent" type="Node" parent="."]
-script = ExtResource("9_skills")
+script = ExtResource("8_skills")
 
 [node name="IsoCamera" type="Camera2D" parent="."]
-script = ExtResource("3_camera")
+script = ExtResource("2_camera")

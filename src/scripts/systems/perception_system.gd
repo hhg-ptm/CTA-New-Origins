@@ -107,6 +107,8 @@ func setup(player: PlayerController, floor_manager: FloorManager) -> void:
 
 
 func _build_overlay() -> void:
+	if OS.has_feature("headless"):
+		return
 	if _overlay != null:
 		return
 	_overlay = Polygon2D.new()

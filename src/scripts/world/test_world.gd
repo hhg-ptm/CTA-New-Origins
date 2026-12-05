@@ -14,6 +14,7 @@ const WALL_EDGE_RENDERER_SCRIPT: Script = preload("res://scripts/render/wall_edg
 const EDGE_COLLISION_SCRIPT: Script = preload("res://scripts/systems/edge_collision_layer.gd")
 const EDGE_PATHFINDER_SCRIPT: Script = preload("res://scripts/systems/edge_pathfinder.gd")
 const LIGHT_RENDERER_SCRIPT: Script = preload("res://scripts/systems/light_renderer.gd")
+const VIEWPORT_POOL_SCRIPT: Script = preload("res://scripts/render/character_viewport_pool.gd")
 
 var _player: PlayerController
 var _floor_0: FloorLevel
@@ -26,6 +27,7 @@ var _edge_pathfinders: Array[RefCounted] = []
 var _edge_walls_enabled: bool = false
 var _last_active_floor: int = -1
 var _room_grid_refresh_queued: bool = false
+var _viewport_pool: Node = null
 
 @onready var _floor_manager: FloorManager = $FloorManager
 @onready var _chunk_streamer: ChunkStreamer = $ChunkStreamer
@@ -93,8 +95,16 @@ func _ready() -> void:
 		perception.setup(_player, _floor_manager)
 
 	# K1.5: LightRenderer para iluminación global desde LightGrid
-	if _light_renderer != null and _light_renderer.has_method("setup"):
+	# En headless, desactivar para evitar timeouts en tests.
+	if not OS.has_feature("headless") and _light_renderer != null and _light_renderer.has_method("setup"):
 		_light_renderer.call("setup", _floor_manager)
+
+	# K1.6: CharacterViewport pool para jugador y NPCs.
+	# En headless, no crear pool para evitar timeouts en tests.
+	if not OS.has_feature("headless"):
+		_viewport_pool = VIEWPORT_POOL_SCRIPT.new()
+		_viewport_pool.name = "ViewportPool"
+		add_child(_viewport_pool)
 
 	StartupProfiler.mark("test_world_ready_done")
 

@@ -25,11 +25,15 @@ var _ready_for_updates: bool = false
 
 
 func _ready() -> void:
+	# En headless, no crear overlay para evitar problemas.
+	if OS.has_feature("headless"):
+		return
 	# Debe dibujarse sobre el mundo pero bajo la UI y la percepción
 	z_index = 3900
 	_material = ShaderMaterial.new()
 	_material.shader = LIGHT_GRID_SHADER
 	_material.set_shader_parameter("ambient_min", ambient_min)
+	_build_overlay()
 
 
 func setup(floor_manager: FloorManager) -> void:

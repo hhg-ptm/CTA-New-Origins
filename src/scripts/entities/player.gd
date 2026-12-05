@@ -2,6 +2,9 @@ class_name PlayerController
 extends CharacterBody2D
 ## Isometric 8-direction player controller with walk/sprint/sneak, interaction,
 ## vision cone, flashlight, and noise emission.
+## Uses CharacterViewport (3D model in SubViewport) for rendering.
+
+const CHARACTER_VIEWPORT_POOL: Script = preload("res://scripts/render/character_viewport_pool.gd")
 
 enum MoveState {
 	IDLE,
@@ -40,8 +43,15 @@ var _base_camera_pos: Vector2
 var _base_shadow_scale: Vector2
 var _base_shadow_alpha: float
 
+# CharacterViewport (3D render) management.
+var _char_viewport: SubViewport = null
+var _viewport_pool: Node = null
+var _use_3d_model: bool = true
+var _prev_move_state: MoveState = MoveState.IDLE
+var _prev_facing_index: int = 2
+
 @onready var _shadow: Polygon2D = $Shadow
-@onready var _sprite: Sprite2D = $Sprite2D
+@onready var _sprite: Sprite2D = $CharacterSprite
 @onready var _interaction_area: Area2D = $InteractionArea
 @onready var _vision: VisionComponent = $VisionComponent
 @onready var _flashlight: PointLight2D = $Flashlight
@@ -71,6 +81,74 @@ func _ready() -> void:
 	_base_shadow_scale = _shadow.scale
 	_base_shadow_alpha = _shadow.color.a
 	_detach_camera()
+
+	# Adquirir CharacterViewport del pool (se hace en TestWorld tras crear el pool).
+	# Si no hay pool, crear uno local.
+	# En modo headless (tests), no adquirir viewport para evitar timeouts en reload.
+	if not OS.has_feature("headless"):
+		_ensure_viewport()
+	else:
+		# En headless, el sprite usa su textura original (fallback 8-dir).
+		# La textura ya está asignada en el .tscn (player_placeholder_8dir.png).
+		pass
+
+
+func _ensure_viewport() -> void:
+	if _char_viewport != null:
+		return
+	var pool: Node = get_viewport_pool()
+	if pool != null:
+		_char_viewport = pool.call("acquire", get_instance_id(), _use_3d_model)
+		_viewport_pool = pool
+	else:
+		# Fallback: crear viewport local.
+		var vp_script: Script = preload("res://scripts/render/character_viewport.gd")
+		_char_viewport = vp_script.new() as CharacterViewport
+		_char_viewport.use_3d_model = _use_3d_model
+		_char_viewport.size = Vector2i(128, 256)
+		add_child(_char_viewport)
+	# Conectar textura del viewport al sprite 2D.
+	_sprite.texture = _char_viewport.get_texture()
+	_sprite.offset = Vector2(0, -20)
+	_sprite.centered = true
+
+
+func _exit_tree() -> void:
+	if _viewport_pool != null and _char_viewport != null:
+		_viewport_pool.call("release", get_instance_id())
+	_viewport_pool = null
+	_char_viewport = null
+
+
+## Obtiene un viewport del pool por ID (para fallback sprites).
+func get_pooled_viewport(user_id: int) -> CharacterViewport:
+	if _viewport_pool != null:
+		return _viewport_pool.call("get_pooled_viewport", user_id)
+	return null
+
+
+## Obtiene el pool de viewports desde TestWorld (o autoload si existe).
+func get_viewport_pool() -> Node:
+	var root: Node = get_tree().current_scene
+	if root != null:
+		# Buscar recursivamente en el árbol (el pool está en TestWorld).
+		var pool: Node = _find_viewport_pool(root)
+		if pool != null:
+			return pool
+	# Buscar en autoloads
+	if Engine.has_singleton("ViewportPool"):
+		return Engine.get_singleton("ViewportPool") as Node
+	return null
+
+
+func _find_viewport_pool(node: Node) -> Node:
+	if node.has_node("ViewportPool"):
+		return node.get_node("ViewportPool")
+	for child: Node in node.get_children():
+		var found: Node = _find_viewport_pool(child)
+		if found != null:
+			return found
+	return null
 
 
 ## Desplaza solo la parte visual (sprite, luces y cámara) para que el jugador
@@ -208,10 +286,26 @@ func _physics_process(delta: float) -> void:
 
 	if not raw_input.is_zero_approx():
 		facing_index = IsoMath.get_direction_index_8(raw_input)
-		_sprite.frame = facing_index
 		_process_footsteps(delta)
 	else:
 		_step_timer = 0.0
+
+	# Sincronizar CharacterViewport: estado de animación y dirección.
+	if _char_viewport != null:
+		var vp_state: String = "idle"
+		match move_state:
+			MoveState.IDLE:
+				vp_state = "idle"
+			MoveState.SNEAK:
+				vp_state = "walk"  # Sigilo usa animación de caminar
+			MoveState.WALK:
+				vp_state = "walk"
+			MoveState.SPRINT:
+				vp_state = "run"
+		_char_viewport.set_animation_state(vp_state)
+		_char_viewport.set_direction(facing_index)
+		# Actualizar textura del sprite 2D desde el viewport.
+		_sprite.texture = _char_viewport.get_texture()
 
 
 func _resolve_move_state(raw_input: Vector2) -> float:
