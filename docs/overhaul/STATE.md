@@ -2,7 +2,7 @@
 
 ## Tarea actual
 
-K1.6: CharacterViewport como jugador (modelo provisional que pase por el pipeline real, 8 direcciones, idle/walk/run). → PUERTA V5.
+K1.7: post-proceso en un CanvasLayer con parámetros expuestos. → PUERTA V6 (tras K1.7: K1.8 V6, K1.9, informe global).
 
 ### K1.5 COMPLETADO: LightGrid + DayNightCycle + PerceptionSystem conectados
 
@@ -15,6 +15,17 @@ K1.6: CharacterViewport como jugador (modelo provisional que pase por el pipelin
 - TestWorld.tscn incluye LightRenderer node; test_world.gd lo configura via `call("setup", floor_manager)`.
 
 **Tests:** `tools/verify.ps1` **ALL PASS** (26 runners + smoke 300 frames).
+
+### K1.6 COMPLETADO: CharacterViewport (pipeline 3D→2D para jugador)
+
+**Implementado:**
+- **CharacterViewport** (`src/scripts/render/character_viewport.gd`): SubViewport con cámara ortográfica 30°/45°, renderiza modelo 3D (cápsula 1.75m) a textura 128×256. Soporta 8 direcciones y estados idle/walk/run vía AnimationPlayer + AnimationLibrary.
+- **CharacterViewportPool** (`src/scripts/render/character_viewport_pool.gd`): Pool de viewports (Node, max 16) para reutilizar entre jugador y NPCs. NPCs lejanos usan sprites pre-renderizados 8-dir (fallback LOD).
+- **PlayerController** integra viewport: adquiere del pool en _ready (salvo headless), sincroniza estado animación (idle/walk/run) y dirección (8-dir) cada frame, actualiza textura del Sprite2D.
+- **Retirado** sprite 2D estático 8-dir y `AmbientGlow` radial. `Flashlight` (cono) permanece.
+- TestWorld.tscn incluye ViewportPool node; test_world.gd lo crea en _ready (salvo headless).
+
+**Tests:** `tools/verify.ps1` **ALL PASS** (27 runners + smoke 300 frames).
 
 ### Fallo en K1.4-V3-R12 (occlusion cutaway estilo PZ)
 
