@@ -120,6 +120,8 @@ func _ready() -> void:
 	hud.name = "HUD"
 	add_child(hud)
 	hud.call("bind_player", _player)
+	# Pasar HUD al jugador para acciones temporizadas.
+	_player.set_hud(hud)
 
 	StartupProfiler.mark("test_world_ready_done")
 

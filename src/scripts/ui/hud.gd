@@ -75,7 +75,7 @@ func _build_ui() -> void:
 
 
 func _setup_signals() -> void:
-	GameState.debug_mode_changed.connect(_on_debug_mode_changed)
+	EventBus.debug_mode_toggled.connect(_on_debug_mode_changed)
 
 
 func _on_debug_mode_changed(enabled: bool) -> void:
@@ -89,8 +89,12 @@ func _on_debug_mode_changed(enabled: bool) -> void:
 func bind_player(player: PlayerController) -> void:
 	_player = player
 	if _player != null:
-		_player.needs_changed.connect(_on_needs_changed)
-		_player.health_changed.connect(_on_health_changed)
+		var needs_comp: NeedsComponent = _player.get_node_or_null("NeedsComponent")
+		if needs_comp != null:
+			needs_comp.needs_changed.connect(_on_needs_changed)
+		var health_comp: BodyHealthComponent = _player.get_node_or_null("BodyHealthComponent")
+		if health_comp != null:
+			health_comp.health_changed.connect(_on_health_changed)
 		# Solicitar actualización inicial
 		_update_all()
 

@@ -5,6 +5,7 @@ extends CharacterBody2D
 ## Uses CharacterViewport (3D model in SubViewport) for rendering.
 
 const CHARACTER_VIEWPORT_POOL: Script = preload("res://scripts/render/character_viewport_pool.gd")
+const HUD_SCRIPT: Script = preload("res://scripts/ui/hud.gd")
 
 enum MoveState {
 	IDLE,
@@ -61,6 +62,9 @@ var _prev_facing_index: int = 2
 @onready var _equipment_component: EquipmentComponent = $EquipmentComponent
 @onready var _skills_component: SkillsComponent = $SkillsComponent
 @onready var _camera: Camera2D = $IsoCamera
+
+# HUD reference for timed actions.
+var _hud: Node = null
 
 
 func _ready() -> void:
@@ -342,6 +346,125 @@ func get_inventory() -> Inventory:
 	if _inventory_component == null:
 		return null
 	return _inventory_component.get_inventory()
+
+
+func set_hud(hud: Node) -> void:
+	_hud = hud
+
+
+## Inicia una acción temporizada a través del HUD.
+func start_timed_action(duration: float, label: String, on_complete: Callable, on_cancel: Callable = Callable()) -> void:
+	if _hud != null:
+		_hud.start_action(duration, label, on_complete, on_cancel)
+
+
+## Consume un item (comer/beber) con acción temporizada.
+## duration_override: si > 0, usa esa duración; si no, calcula según el item (2-5s).
+func consume_item(item_id: String, duration_override: float = 0.0) -> void:
+	var inventory: Inventory = get_inventory()
+	if inventory == null or not inventory.has_item(item_id, 1):
+		EventBus.notification_pushed.emit("No tienes ese objeto.", &"warning")
+		return
+
+	var item: ItemData = ItemDatabase.get_item(item_id)
+	if item == null:
+		return
+
+	# Solo comida y bebida son consumibles.
+	if not item.is_consumable():
+		EventBus.notification_pushed.emit("Ese objeto no se puede consumir.", &"warning")
+		return
+
+	# Duración base: 2.5s comida, 2.0s bebida. Override para tests/acciones rápidas.
+	var duration: float = duration_override
+	if duration <= 0.0:
+		duration = 2.5 if item.category == ItemData.Category.FOOD else 2.0
+
+	var label: String = "Comiendo %s" % item.display_name if item.category == ItemData.Category.FOOD else "Bebiendo %s" % item.display_name
+
+	start_timed_action(duration, label, Callable(self, "_do_consume_item").bind(item_id))
+
+
+func _do_consume_item(item_id: String) -> void:
+	var inventory: Inventory = get_inventory()
+	if inventory == null or not inventory.has_item(item_id, 1):
+		return
+
+	var item: ItemData = ItemDatabase.get_item(item_id)
+	if item == null:
+		return
+
+	# Remover 1 unidad del inventario.
+	inventory.remove_item(item_id, 1)
+
+	# Emitir señal de consumo para que NeedsComponent lo procese.
+	EventBus.item_consumed.emit(item_id, item.nutrition, item.hydration)
+	EventBus.notification_pushed.emit("Consumido: %s" % item.display_name, &"info")
+
+
+## Equipa un item en su slot correspondiente con acción temporizada.
+func equip_item(item_id: String, duration_override: float = 0.0) -> void:
+	var inventory: Inventory = get_inventory()
+	var equipment: EquipmentComponent = get_equipment()
+	if inventory == null or equipment == null or not inventory.has_item(item_id, 1):
+		EventBus.notification_pushed.emit("No tienes ese objeto.", &"warning")
+		return
+
+	var item: ItemData = ItemDatabase.get_item(item_id)
+	if item == null or item.equip_slot.is_empty():
+		EventBus.notification_pushed.emit("Ese objeto no se puede equipar.", &"warning")
+		return
+
+	var slot: String = item.equip_slot
+	var duration: float = duration_override if duration_override > 0.0 else 1.5
+	var label: String = "Equipando %s" % item.display_name
+
+	start_timed_action(duration, label, Callable(self, "_do_equip_item").bind(item_id, slot))
+
+
+func _do_equip_item(item_id: String, slot: String) -> void:
+	var inventory: Inventory = get_inventory()
+	var equipment: EquipmentComponent = get_equipment()
+	if inventory == null or equipment == null:
+		return
+
+	if equipment.equip(item_id, slot, inventory):
+		var item: ItemData = ItemDatabase.get_item(item_id)
+		EventBus.notification_pushed.emit("Equipado: %s" % item.display_name, &"info")
+	else:
+		EventBus.notification_pushed.emit("No se pudo equipar.", &"warning")
+
+
+## Desequipa un slot con acción temporizada.
+func unequip_item(slot: String, duration_override: float = 0.0) -> void:
+	var inventory: Inventory = get_inventory()
+	var equipment: EquipmentComponent = get_equipment()
+	if inventory == null or equipment == null:
+		return
+
+	var item_id: String = equipment.get_equipped(slot)
+	if item_id.is_empty():
+		EventBus.notification_pushed.emit("No hay nada equipado en ese slot.", &"warning")
+		return
+
+	var item: ItemData = ItemDatabase.get_item(item_id)
+	var duration: float = duration_override if duration_override > 0.0 else 1.0
+	var label: String = "Desequipando %s" % item.display_name
+
+	start_timed_action(duration, label, Callable(self, "_do_unequip_item").bind(slot, item_id))
+
+
+func _do_unequip_item(slot: String, item_id: String) -> void:
+	var inventory: Inventory = get_inventory()
+	var equipment: EquipmentComponent = get_equipment()
+	if inventory == null or equipment == null:
+		return
+
+	if equipment.unequip(slot, inventory):
+		var item: ItemData = ItemDatabase.get_item(item_id)
+		EventBus.notification_pushed.emit("Desequipado: %s" % item.display_name, &"info")
+	else:
+		EventBus.notification_pushed.emit("No se pudo desequipar (inventario lleno).", &"warning")
 
 
 func set_current_vehicle(v: Vehicle) -> void:

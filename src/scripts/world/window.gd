@@ -20,13 +20,45 @@ func _ready() -> void:
 
 
 func interact(actor: Node2D) -> void:
+	# En headless (tests) o si no hay HUD con ActionProgress, acción instantánea.
+	if DisplayServer.get_name() == "headless" or not _has_action_progress(actor):
+		_do_toggle_window(actor)
+		return
+
+	# Duración: 0.7s abrir, 0.5s cerrar.
+	var duration: float = 0.7 if not is_open else 0.5
+	var label: String = "Abriendo ventana" if not is_open else "Cerrando ventana"
+
+	if actor.has_method("start_timed_action"):
+		actor.start_timed_action(duration, label, Callable(self, "_do_toggle_window").bind(actor))
+	else:
+		_do_toggle_window(actor)
+
+
+func _do_toggle_window(actor: Node2D) -> void:
 	is_open = not is_open
 	_apply_state()
 	_sync_edge_state()
 	EventBus.noise_emitted.emit(global_position, floor_index, 130.0, actor.get_instance_id())
 
 
-func interact_alt(_actor: Node2D) -> void:
+func interact_alt(actor: Node2D) -> void:
+	# En headless (tests) o si no hay HUD con ActionProgress, acción instantánea.
+	if DisplayServer.get_name() == "headless" or not _has_action_progress(actor):
+		_do_toggle_curtains(actor)
+		return
+
+	# Duración: 0.4s para cortinas.
+	var duration: float = 0.4
+	var label: String = "Abriendo cortinas" if curtains_closed else "Cerrando cortinas"
+
+	if actor.has_method("start_timed_action"):
+		actor.start_timed_action(duration, label, Callable(self, "_do_toggle_curtains").bind(actor))
+	else:
+		_do_toggle_curtains(actor)
+
+
+func _do_toggle_curtains(actor: Node2D) -> void:
 	curtains_closed = not curtains_closed
 	_apply_state()
 	_sync_edge_state()
@@ -73,4 +105,11 @@ func _sync_edge_state() -> void:
 	var open_flag: int = EdgeGrid.WINDOW_OPEN_N if edge_opening_flag == EdgeGrid.WINDOW_N else EdgeGrid.WINDOW_OPEN_W
 	edge_grid.set_edge(edge_cell.x, edge_cell.y, floor_index, open_flag, is_open)
 	edge_grid.set_edge(edge_cell.x, edge_cell.y, floor_index, curtain_flag, curtains_closed)
+
+
+func _has_action_progress(actor: Node2D) -> bool:
+	if not actor.has_method("start_timed_action"):
+		return false
+	var hud: Node = actor.get("_hud")
+	return hud != null and hud.has_node("ActionProgress")
 

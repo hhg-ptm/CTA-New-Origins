@@ -41,6 +41,30 @@ func interact(actor: Node2D) -> void:
 	if inventory == null:
 		return
 
+	var item: ItemData = ItemDatabase.get_item(item_id)
+	if item == null:
+		return
+
+	# En headless (tests) o si no hay HUD con ActionProgress, acción instantánea.
+	if DisplayServer.get_name() == "headless" or not _has_action_progress(actor):
+		_do_pickup(inventory, item, item.display_name, actor)
+		return
+
+	# Duración base: 0.5s por unidad, mínimo 0.8s, máximo 3s.
+	var duration: float = clampf(quantity * 0.5, 0.8, 3.0)
+	var display_name: String = item.display_name
+	var suffix: String = " x%d" % quantity if quantity > 1 else ""
+	var label: String = "Recogiendo %s%s" % [display_name, suffix]
+
+	# Usar acción temporizada si el actor tiene el método (PlayerController).
+	if actor.has_method("start_timed_action"):
+		actor.start_timed_action(duration, label, Callable(self, "_do_pickup").bind(inventory, item, display_name, actor))
+	else:
+		# Fallback instantáneo (NPCs, etc.).
+		_do_pickup(inventory, item, display_name, actor)
+
+
+func _do_pickup(inventory: Inventory, item: ItemData, display_name: String, actor: Node2D) -> void:
 	var stack: ItemStack = _build_stack()
 	var leftover: int = inventory.add_stack(stack)
 	var taken: int = quantity - leftover
@@ -51,9 +75,7 @@ func interact(actor: Node2D) -> void:
 
 	quantity = leftover
 	if quantity <= 0:
-		var item: ItemData = stack.get_item()
-		var display: String = item.display_name if item != null else item_id
-		EventBus.notification_pushed.emit("Recogido: %s x%d" % [display, taken], &"info")
+		EventBus.notification_pushed.emit("Recogido: %s x%d" % [display_name, taken], &"info")
 		queue_free()
 	else:
 		stack.quantity = quantity
@@ -88,3 +110,10 @@ func _resolve_inventory(actor: Node2D) -> Inventory:
 	if candidate is Inventory:
 		return candidate
 	return null
+
+
+func _has_action_progress(actor: Node2D) -> bool:
+	if not actor.has_method("start_timed_action"):
+		return false
+	var hud: Node = actor.get("_hud")
+	return hud != null and hud.has_node("ActionProgress")

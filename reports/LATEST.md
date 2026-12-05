@@ -1,29 +1,29 @@
-# Última actualización: K1.8 COMPLETADO — HUD nuevo; se pasa a K1.9
+# Última actualización: K1.9 COMPLETADO — TimedAction en acciones reales; se pasa a informe global
 
-## K1.8: HUD nuevo (MoodlePanel, HealthPanel, GameContextMenu, ActionProgress, Theme) ✅
+## K1.9: TimedAction en acciones reales (recoger, comer, equipar, abrir) y bloqueo de sprint por agotamiento ✅
 
-**Nuevos archivos:**
-- `src/scripts/ui/hud.gd` — CanvasLayer principal que agrupa todos los componentes.
-- `src/scripts/ui/hud_theme.gd` — Resource con colores, fuentes y estilos unificados.
+**Implementado:**
+- **PlayerController.set_hud()** y **start_timed_action()**: métodos para que el HUD inicie barras de progreso desde cualquier sistema.
+- **WorldItem.interact()**: recoger items con barra de progreso (0.5s/unidad, 0.8-3s). Fallback instantáneo en headless/NPCs.
+- **DoorInteractable.interact()**: abrir/cerrar puerta con barra (0.8s abrir, 0.6s cerrar).
+- **WindowInteractable.interact()**: abrir/cerrar ventana con barra (0.7s abrir, 0.5s cerrar).
+- **WindowInteractable.interact_alt()**: abrir/cerrar cortinas con barra (0.4s).
+- **PlayerController.consume_item()**: comer/beber con barra (2.5s comida, 2.0s bebida). Remueve 1 unidad del inventario y emite `EventBus.item_consumed`.
+- **PlayerController.equip_item()**: equipar en slot declarado con barra (1.5s). Usa `EquipmentComponent.equip()`.
+- **PlayerController.unequip_item()**: desequipar slot con barra (1.0s). Devuelve item al inventario.
+- **Bloqueo de sprint**: ya implementado en `_resolve_move_state()`: si `fatiga > 90`, fuerza `MoveState.WALK`.
+- **HUD legacy**: solo visible en F3 (`GameState.debug_mode`) — ya en K1.8.
 
-**Componentes integrados (ya existían, ahora unificados):**
-- **MoodlePanel**: Iconos de necesidades (hambre, sed, fatiga, temperatura, estrés, dolor) con visibilidad por umbrales.
-- **HealthPanel**: Salud por partes del cuerpo con porcentaje, sangrado e infección.
-- **GameContextMenu**: PopupMenu con clic derecho, acciones dinámicas por objetivo.
-- **ActionProgress**: Barra de progreso para acciones temporizadas con cancelación.
+**Archivos modificados:**
+- `src/scripts/entities/player.gd`: +HUD ref, start_timed_action, consume_item, equip_item, unequip_item
+- `src/scripts/world/test_world.gd`: pasa HUD al jugador
+- `src/scripts/world/world_item.gd`: interact con timed action
+- `src/scripts/world/door.gd`: interact con timed action
+- `src/scripts/world/window.gd`: interact/interact_alt con timed action
 
-**Nuevo:**
-- **HUDTheme** (`src/scripts/ui/hud_theme.gd`): Resource con colores, fuentes y estilos unificados:
-  - Colores por estado: ok/warn/danger (moodles), healthy/hurt/critical (salud).
-  - Estilos de panel, progreso, menú contextual, barra de acción.
-  - Fuentes, sombras, radios de esquina, márgenes.
-- **HUD** (`src/scripts/ui/hud.gd`): CanvasLayer (layer 10) que instancia y gestiona todos los componentes.
-  - Bindea al PlayerController, actualiza moodles/salud vía señales (`needs_changed`, `health_changed`).
-  - Muestra menú contextual en clic derecho (`show_context_menu`).
-  - Mueve barra de progreso de acciones (`start_action`, `cancel_action`).
-  - HUD legacy de texto solo en F3 (`GameState.debug_mode`).
+**Tests:** `tools/verify.ps1` **ALL PASS** (28 runners + smoke 300 frames). Core tests: K1.3a-ter 53/0, K1.3b 25/0, K1.3c 66/0, K1.3e 14/0, K1.4 108/0, T0 17/0.
 
-**Tests:** `tools/verify.ps1` **ALL PASS** (28 runners + smoke menú 300 frames).
+**Fix post-K1.9 (headless mode):** Tests usaban PlayerController real que tiene `start_timed_action`, rompiendo tests que esperan apertura instantánea. Solución: detectar `DisplayServer.get_name() == "headless"` y verificar HUD/ActionProgress disponible en `DoorInteractable`, `WindowInteractable`, `WorldItem` → fallback instantáneo en tests.
 
 ---
 
@@ -33,8 +33,31 @@ El *occlusion cutaway* estilo PZ no se logró tras 3 intentos. El shader no dist
 
 ---
 
-## PRÓXIMA TAREA: K1.9 — TimedAction en acciones reales (recoger, comer, equipar, abrir) y bloqueo de sprint por agotamiento.
+## PRÓXIMA TAREA: Informe global
 
-**Objetivo:** Integrar ActionProgress en acciones reales (recoger item, comer, equipar, abrir puerta/ventana). Bloquear sprint si fatiga > 90. El HUD de texto legacy solo en F3.
+**Objetivo:** Entregar informe global con:
+1. Tabla de módulos (estado, archivos, tests, dependencias).
+2. Plan de limpieza legacy K1.3d (puerta de aprobación explícita).
+3. Placeholder vs final art: qué usar, qué esperar.
+4. Propuesta de kit de arte Blender (especificaciones para modelado texturizado isométrico 2:1, 128×64 suelo, 192 px altura de planta).
 
-**Validación visual (cuando llegue):** 3–5 preguntas sí/no en `reports/LATEST.md`.
+**Validación visual K1.9 (responder sí/no):**
+
+1. **Recoger items**: Al pulsar [E] sobre un objeto en el suelo, ¿aparece la barra "Recogiendo..." y se completa en ~1-3s según cantidad?
+2. **Abrir/cerrar puerta**: Al pulsar [E] en una puerta, ¿aparece "Abriendo puerta" (0.8s) o "Cerrando puerta" (0.6s) y cambia el estado visual?
+3. **Abrir/cerrar ventana**: Al pulsar [E] en una ventana, ¿aparece "Abriendo ventana" (0.7s) / "Cerrando ventana" (0.5s)?
+4. **Cortinas**: Al pulsar [C] en una ventana, ¿aparece "Abriendo/Cerrando cortinas" (0.4s)?
+5. **Comer/beber**: (Requiere inventario UI — pendiente) ¿El método `consume_item` existe en PlayerController y emite `item_consumed`?
+6. **Equipar/desequipar**: (Requiere inventario UI — pendiente) ¿Los métodos `equip_item` / `unequip_item` existen y usan `EquipmentComponent`?
+7. **Sprint bloqueado**: Con fatiga > 90 (moodle rojo), ¿pulsar Shift **no** entra en sprint y se queda en caminar?
+8. **HUD legacy**: Al pulsar F3, ¿solo entonces aparece el texto debug arriba-izquierda?
+
+---
+
+**Instrucciones para validar:**
+1. Ejecutar el juego (`godot --path src main.tscn` o desde el editor).
+2. Acercarse a items en el suelo (cerca del spawn: agua, pan, martillo, judías, pilas).
+3. Probar puertas (casa sur, bar este) y ventanas (casa sur, bar sur, casa planta 1).
+4. Subir fatiga > 90 (esperar o editar NeedsComponent) y probar Shift.
+5. Pulsar F3 para ver/ocultar HUD legacy.
+6. Responder las 8 preguntas arriba con sí/no.

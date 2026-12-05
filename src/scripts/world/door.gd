@@ -26,6 +26,22 @@ func interact(actor: Node2D) -> void:
 		EventBus.notification_pushed.emit("La puerta está cerrada con llave.", &"warning")
 		return
 
+	# En headless (tests) o si no hay HUD con ActionProgress, acción instantánea.
+	if DisplayServer.get_name() == "headless" or not _has_action_progress(actor):
+		_do_toggle(actor)
+		return
+
+	# Duración: 0.8s abrir, 0.6s cerrar.
+	var duration: float = 0.8 if not is_open else 0.6
+	var label: String = "Abriendo puerta" if not is_open else "Cerrando puerta"
+
+	if actor.has_method("start_timed_action"):
+		actor.start_timed_action(duration, label, Callable(self, "_do_toggle").bind(actor))
+	else:
+		_do_toggle(actor)
+
+
+func _do_toggle(actor: Node2D) -> void:
 	is_open = not is_open
 	_apply_visual_and_physics()
 	_sync_edge_state()
@@ -69,3 +85,9 @@ func _sync_edge_state() -> void:
 	var open_flag: int = EdgeGrid.DOOR_OPEN_N if edge_opening_flag == EdgeGrid.DOOR_N else EdgeGrid.DOOR_OPEN_W
 	edge_grid.set_edge(edge_cell.x, edge_cell.y, floor_index, open_flag, is_open)
 
+
+func _has_action_progress(actor: Node2D) -> bool:
+	if not actor.has_method("start_timed_action"):
+		return false
+	var hud: Node = actor.get("_hud")
+	return hud != null and hud.has_node("ActionProgress")

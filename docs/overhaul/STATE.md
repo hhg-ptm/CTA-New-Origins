@@ -2,7 +2,32 @@
 
 ## Tarea actual
 
-K1.9: TimedAction en las acciones reales (recoger, comer, equipar, abrir) y bloqueo de sprint por agotamiento. → (tras K1.9: informe global).
+Informe global (tras K1.9 completado).
+
+### K1.9 COMPLETADO: TimedAction en acciones reales y bloqueo de sprint por agotamiento
+
+**Implementado:**
+- **PlayerController.set_hud()** y **start_timed_action()**: métodos para que el HUD inicie barras de progreso desde cualquier sistema.
+- **WorldItem.interact()**: recoger items con barra de progreso (0.5s/unidad, 0.8-3s). Fallback instantáneo en headless/NPCs.
+- **DoorInteractable.interact()**: abrir/cerrar puerta con barra (0.8s abrir, 0.6s cerrar).
+- **WindowInteractable.interact()**: abrir/cerrar ventana con barra (0.7s abrir, 0.5s cerrar).
+- **WindowInteractable.interact_alt()**: abrir/cerrar cortinas con barra (0.4s).
+- **PlayerController.consume_item()**: comer/beber con barra (2.5s comida, 2.0s bebida). Remueve 1 unidad del inventario y emite `EventBus.item_consumed`.
+- **PlayerController.equip_item()**: equipar en slot declarado con barra (1.5s). Usa `EquipmentComponent.equip()`.
+- **PlayerController.unequip_item()**: desequipar slot con barra (1.0s). Devuelve item al inventario.
+- **Bloqueo de sprint**: ya implementado en `_resolve_move_state()`: si `fatigue > 90`, fuerza `MoveState.WALK`.
+- **HUD legacy**: solo visible en F3 (GameState.debug_mode) - ya en K1.8.
+
+**Archivos modificados:**
+- `src/scripts/entities/player.gd`: +HUD ref, start_timed_action, consume_item, equip_item, unequip_item
+- `src/scripts/world/test_world.gd`: pasa HUD al jugador
+- `src/scripts/world/world_item.gd`: interact con timed action
+- `src/scripts/world/door.gd`: interact con timed action
+- `src/scripts/world/window.gd`: interact/interact_alt con timed action
+
+**Tests:** `tools/verify.ps1` **ALL PASS** (28 runners + smoke 300 frames). Core tests (K1.3a-ter 53/0, K1.3b 25/0, K1.3c 66/0, K1.3e 14/0, K1.4 108/0, T0 17/0) pasan.
+
+**Fix post-K1.9:** Detección de modo headless (`DisplayServer.get_name() == "headless"`) y disponibilidad de HUD/ActionProgress en `DoorInteractable`, `WindowInteractable`, `WorldItem` para que tests corran instantáneamente sin acciones temporizadas.
 
 ### K1.8 COMPLETADO: HUD nuevo (MoodlePanel, HealthPanel, GameContextMenu, ActionProgress, Theme)
 
