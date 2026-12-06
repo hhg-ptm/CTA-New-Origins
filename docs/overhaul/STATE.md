@@ -2,9 +2,10 @@
 
 ## Tarea actual
 
-Correcciones D1–D5, D7 y D8 aplicadas y verificadas (informe
-`reports/K1.5-D1-D7/REPORT.md`). Pendiente: D6 (menú contextual), LOD/fallback
-8-dir de los NPC, validación visual del usuario e informe global.
+Corrección visual de personajes y movimiento de NPCs completada:
+- `CharacterViewport`: cámara 3D corregida (`Y` arriba, `ortho_size = 3.3`, target `y = 0.88`), humanoide articulado con apariencia diferenciada, rotación 8-dir alineada con `IsoMath`, pistas `AnimationPlayer` sin avisos y `FEET_SPRITE_OFFSET = (0, -59)`.
+- `TestWorld` + `NPC` + `PoliceNPC`: rutas exteriores despejadas para `María`, `Carlos` y `Policía`, sombras, recuperación anti-atasco y tests ampliados en `phaseK1_5_tests.gd` (**29/0**).
+Pendiente: validación visual del usuario, D6 (menú contextual) e informe global.
 
 ### Correcciones K1.5–K1.9 (HEAD anterior b5bfadb)
 

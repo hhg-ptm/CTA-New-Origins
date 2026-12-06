@@ -1,8 +1,8 @@
 class_name NPC
 extends CharacterBody2D
 ## Fictional civilian NPC with a simple waypoint routine.
-## K1.6/D7: usa un CharacterViewport del pool (cápsula 3D -> textura 2D) para
-## que los viandantes sean visibles en la escena principal.
+## K1.6/D7: usa un CharacterViewport del pool (humanoide 3D -> textura 2D) para
+## que los viandantes sean visibles y animados en la escena principal.
 
 const VIEWPORT_POOL_GROUP: StringName = &"viewport_pool"
 const VIEWPORT_SCRIPT: Script = preload("res://scripts/render/character_viewport.gd")
@@ -10,9 +10,13 @@ const VIEWPORT_SCRIPT: Script = preload("res://scripts/render/character_viewport
 @export var npc_name: String = "Vecino"
 @export var walk_speed: float = 90.0
 @export var waypoints: Array[Vector2] = []
+@export var shirt_color: Color = Color("#6f584c")
+@export var pants_color: Color = Color("#2f333a")
+@export var hair_color: Color = Color("#3a2b22")
 
 var _waypoint_index: int = 0
 var _pause_timer: float = 0.0
+var _stuck_timer: float = 0.0
 var _lod_skip: int = 0
 
 var _char_viewport: CharacterViewport = null
@@ -23,6 +27,9 @@ var _last_dir: int = 2
 
 func _ready() -> void:
 	add_to_group(&"npc")
+	collision_layer = 4 # Layer 3: NPCs
+	collision_mask = 1 # Layer 1: World_Walls
+	motion_mode = MOTION_MODE_FLOATING
 	_setup_visual()
 	if get_node_or_null("CollisionShape2D") == null:
 		var shape: CollisionShape2D = CollisionShape2D.new()
@@ -33,9 +40,20 @@ func _ready() -> void:
 
 
 func _setup_visual() -> void:
+	if get_node_or_null("Shadow") == null:
+		var shadow: Polygon2D = Polygon2D.new()
+		shadow.name = "Shadow"
+		shadow.z_index = -1
+		shadow.color = Color(0.0, 0.0, 0.0, 0.28)
+		shadow.polygon = PackedVector2Array([
+			Vector2(-14, 0), Vector2(-9, -5), Vector2(0, -7), Vector2(9, -5),
+			Vector2(14, 0), Vector2(9, 5), Vector2(0, 7), Vector2(-9, 5),
+		])
+		add_child(shadow)
+
 	_sprite = Sprite2D.new()
 	_sprite.name = "CharacterSprite"
-	_sprite.offset = Vector2(0, -20)
+	_sprite.offset = CharacterViewport.FEET_SPRITE_OFFSET
 	_sprite.centered = true
 	add_child(_sprite)
 	# En headless (tests) no hace falta renderizar el modelo 3D.
@@ -51,6 +69,7 @@ func _setup_visual() -> void:
 		_char_viewport.size = Vector2i(128, 256)
 		add_child(_char_viewport)
 	if _char_viewport != null:
+		_char_viewport.set_appearance(shirt_color, pants_color, hair_color)
 		_sprite.texture = _char_viewport.get_texture()
 
 
@@ -68,8 +87,10 @@ func _physics_process(delta: float) -> void:
 
 func _tick(delta: float) -> void:
 	if waypoints.is_empty():
+		velocity = Vector2.ZERO
 		return
-	# LOD: far NPCs update less frequently.
+	# LOD: far NPCs update less frequently, scaling step_delta accordingly.
+	var step_delta: float = delta
 	var players: Array = get_tree().get_nodes_in_group(&"player")
 	if not players.is_empty():
 		var p: Node2D = players[0] as Node2D
@@ -77,8 +98,9 @@ func _tick(delta: float) -> void:
 			_lod_skip += 1
 			if _lod_skip % 3 != 0:
 				return
+			step_delta = delta * 3.0
 	if _pause_timer > 0.0:
-		_pause_timer -= delta
+		_pause_timer -= step_delta
 		velocity = Vector2.ZERO
 		move_and_slide()
 		return
@@ -87,12 +109,20 @@ func _tick(delta: float) -> void:
 	if to_target.length() < 16.0:
 		_waypoint_index = (_waypoint_index + 1) % waypoints.size()
 		_pause_timer = 1.0
+		_stuck_timer = 0.0
 		velocity = Vector2.ZERO
 		move_and_slide()
 		return
 	var dir: Vector2 = to_target.normalized()
 	velocity = dir * walk_speed
 	move_and_slide()
+	if is_on_wall():
+		_stuck_timer += step_delta
+		if _stuck_timer > 0.75:
+			_stuck_timer = 0.0
+			_waypoint_index = (_waypoint_index + 1) % waypoints.size()
+	else:
+		_stuck_timer = 0.0
 
 
 func _update_visual() -> void:

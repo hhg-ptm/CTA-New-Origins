@@ -96,3 +96,6 @@
 - Un `SubViewport` de personaje debe estar en el árbol antes de leer su textura: si no, `_ready` no crea la cámara/escena 3D y la textura sale vacía aunque tenga el tamaño correcto. El pool debe añadirlo como hijo y desactivar `render_target_update_mode` al liberarlo.
 - Las animaciones de `AnimationPlayer` en bibliotecas con nombre necesitan el prefijo (`default/walk`); para `play("walk")` la biblioteca debe llamarse `""`. Las pistas se resuelven contra `root_node`, así que no repitas el nombre del nodo raíz en la ruta.
 - Los NPC sin hijos visuales existen y se mueven, pero no se ven; conviene probar el pool con una captura centrada en un NPC, no solo comprobar que el nodo está en el árbol.
+
+- En Godot 3D, `Y` es el eje vertical y `X/Z` el plano horizontal. Intercambiar `y` y `z` al posicionar la `Camera3D` isométrica y apuntar a `(0,0,0)` en vez de a la cintura (`y = 0.88`) recorta la mitad superior del personaje y rompe el ángulo azimutal. Con `ortho_size = 2.0` en `128×256` la cápsula medía 75 px de ancho (más que una puerta); `ortho_size = 3.3` mantiene ~`78 px/m` coherentes con `IsoConfig.PPM_V`.
+- Los NPCs de prueba que nacen dentro de edificios cerrados sin puertas abiertas ni navegación interior quedan atascados contra los muros y aparentan estar congelados; sus rutas iniciales de patrulla deben situarse en aceras/plazas despejadas.

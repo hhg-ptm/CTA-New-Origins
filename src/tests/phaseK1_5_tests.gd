@@ -11,6 +11,7 @@ func _ready() -> void:
 	await _test_hud_layout()
 	await _test_action_progress_flow()
 	await _test_npc_visual_node()
+	await _test_world_npcs_move_and_character_scale()
 	_test_light_renderer_active_floor()
 	_test_player_sprite_frame()
 
@@ -105,6 +106,44 @@ func _test_npc_visual_node() -> void:
 	var dir: int = npc.get_visual_direction()
 	_check(dir >= 0 and dir <= 7, "NPC expone dirección visual 0-7")
 	npc.queue_free()
+	await get_tree().process_frame
+
+
+## Regresión: los NPCs en TestWorld deben patrullar al aire libre sin atascarse
+## y CharacterViewport debe usar escala humanoide (no cilindro gigante recortado).
+func _test_world_npcs_move_and_character_scale() -> void:
+	var vp_script: Script = preload("res://scripts/render/character_viewport.gd")
+	var vp: CharacterViewport = vp_script.new() as CharacterViewport
+	_check(vp.ortho_size >= 3.0, "CharacterViewport ortho_size >= 3.0 para encuadre completo (%.2f)" % vp.ortho_size)
+	_check(vp.has_method("set_appearance"), "CharacterViewport soporta apariencia diferenciada")
+	vp.free()
+
+	var tw_scene: PackedScene = load("res://scenes/world/test_world.tscn") as PackedScene
+	var tw: Node = tw_scene.instantiate()
+	add_child(tw)
+	for _frame in range(600):
+		if tw.has_method("get_player") and tw.get_player() != null:
+			break
+		await get_tree().process_frame
+
+	var npcs: Array = get_tree().get_nodes_in_group(&"npc")
+	_check(npcs.size() >= 3, "TestWorld tiene al menos 3 NPCs activos (%d)" % npcs.size())
+	var initial_positions: Dictionary = {}
+	for n: Node in npcs:
+		var npc: NPC = n as NPC
+		_check(not npc.waypoints.is_empty(), "%s tiene waypoints de patrulla" % npc.npc_name)
+		initial_positions[npc.get_instance_id()] = npc.global_position
+
+	for _step in range(90):
+		await get_tree().physics_frame
+
+	for n: Node in npcs:
+		var npc: NPC = n as NPC
+		var start_pos: Vector2 = initial_positions[npc.get_instance_id()]
+		var moved: float = npc.global_position.distance_to(start_pos)
+		_check(moved > 20.0, "%s se desplaza por su ruta exterior (%.1f px)" % [npc.npc_name, moved])
+
+	tw.queue_free()
 	await get_tree().process_frame
 
 

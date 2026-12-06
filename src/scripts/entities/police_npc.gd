@@ -1,6 +1,6 @@
 class_name PoliceNPC
 extends NPC
-## Fictional police officer that chases and arrests wanted players.
+## Fictional security/police officer that patrols and chases wanted players.
 
 @export var chase_speed: float = 150.0
 @export var arrest_distance: float = 24.0
@@ -11,6 +11,10 @@ var _arresting: bool = false
 
 
 func _ready() -> void:
+	# Generic fictional security uniform (no real police badges or emblems).
+	shirt_color = Color("#273549")
+	pants_color = Color("#1c2430")
+	hair_color = Color("#241e1a")
 	super._ready()
 	npc_name = "Policía"
 	add_to_group(&"police")
@@ -18,10 +22,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if CrimeManager.get_wanted_level() <= 0:
-		# Patrol like normal NPC.
 		super._physics_process(delta)
 		return
-	# Find player.
 	if _target == null or not is_instance_valid(_target):
 		var players: Array = get_tree().get_nodes_in_group(&"player")
 		if not players.is_empty():
@@ -35,9 +37,12 @@ func _physics_process(delta: float) -> void:
 		if not _arresting:
 			_arresting = true
 			_arrest(_target)
+		velocity = Vector2.ZERO
+		_update_visual()
 		return
 	velocity = to_player.normalized() * chase_speed
 	move_and_slide()
+	_update_visual()
 
 
 func _arrest(player: Node2D) -> void:
@@ -51,7 +56,6 @@ func _arrest(player: Node2D) -> void:
 		GameState.money -= fine_amount
 	else:
 		GameState.money = 0.0
-	# Teleport player to "station" (origin).
 	if player != null:
 		player.global_position = Vector2(0.0, 0.0)
 	_arresting = false

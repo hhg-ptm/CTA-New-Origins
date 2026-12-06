@@ -1,3 +1,27 @@
+# Última actualización: personajes articulados a escala y vecinos caminando (D7-fix)
+
+## Correcciones tras validación visual del usuario
+
+1. **Skins de personajes (`src/scripts/render/character_viewport.gd`, `player.tscn`, `player.gd`):**
+   - Corregida la orientación de ejes en `Camera3D` (`Y` arriba, `X/Z` suelo), apuntando al torso (`y = 0.88 m`) con `ortho_size = 3.3` (~`77.6 px/m`, acorde a `IsoConfig.PPM_V`), eliminando el recorte superior y reduciendo la anchura de ~75 px a ~43 px (~119 px de alto) para encajar con puertas y mobiliario.
+   - Sustituida la cápsula blanca única por un humanoide articulado procedural 3D (cabeza, pelo, banda frontal de dirección, torso, brazos, piernas, zapatos y sombra en el suelo) con `FEET_SPRITE_OFFSET = (0, -59)` y colores diferenciados (`set_appearance`) para jugador, vecinos y policía genérica.
+   - Corregidas las rutas del `AnimationPlayer` (`LeftArmPivot`, `RightArmPivot`, `LeftLegPivot`, `RightLegPivot`, `Torso:scale:y`, `.:position:y`), eliminando todos los avisos de `AnimationMixer`.
+   - Alineada la rotación de 8 direcciones con `IsoMath.get_direction_index_8()`.
+2. **Movimiento de vecinos y policía (`src/scripts/world/test_world.gd`, `npc.gd`, `police_npc.gd`):**
+   - `María` y `Carlos` ya no nacen encerrados dentro del bar y de la casa chocando contra muros: patrullan por aceras y plaza exteriores despejadas.
+   - `Policía` recibe ruta de patrulla exterior cuando `wanted_level == 0` y actualiza su visual 8-dir/animación al perseguir.
+   - Añadido `Shadow` a los NPCs, recuperación ante bloqueo contra muros (`_stuck_timer`) y `step_delta * 3.0` en ticks LOD lejanos.
+3. **Regresión en `src/tests/phaseK1_5_tests.gd`:** ampliado a **29/0** comprobando `ortho_size >= 3.0` y desplazamiento real de los 3 NPCs en `TestWorld`.
+
+## Validación visual (responde sí/no)
+
+Abre el juego (`Nueva partida`, sin pulsar F3) y comprueba:
+
+1. ¿Los personajes (jugador, vecinos y policía) tienen ahora cuerpo articulado (cabeza, torso, brazos, piernas) con tamaño proporcionado a las puertas y el mobiliario, sin parecer un cilindro gigante?
+2. ¿Ves a los vecinos (`María`, `Carlos`) y al policía caminando por la calle/plaza con animación de brazos y piernas y mirando hacia donde avanzan?
+
+---
+
 # Última actualización: correcciones D1–D5, D7 y D8 COMPLETADAS
 
 ## Correcciones tras la auditoría (HEAD anterior b5bfadb)

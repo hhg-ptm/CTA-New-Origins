@@ -112,8 +112,9 @@ func _ensure_viewport() -> void:
 		_char_viewport.size = Vector2i(128, 256)
 		add_child(_char_viewport)
 	# Conectar textura del viewport al sprite 2D.
+	_char_viewport.set_appearance(Color("#3f6382"), Color("#2e3540"), Color("#3b2d23"))
 	_sprite.texture = _char_viewport.get_texture()
-	_sprite.offset = Vector2(0, -20)
+	_sprite.offset = CharacterViewport.FEET_SPRITE_OFFSET
 	_sprite.centered = true
 
 

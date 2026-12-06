@@ -562,32 +562,44 @@ func _spawn_npcs_and_shops() -> void:
 	shop.position = _floor_0.ground_layer.map_to_local(Vector2i(-10, -2))
 	_floor_0.y_sort_root.add_child(shop)
 
-	# A few civilian NPCs patrolling.
+	# A few civilian NPCs patrolling unobstructed outdoor sidewalks/plaza.
 	var npc1: NPC = NPC.new()
 	npc1.npc_name = "María"
+	npc1.shirt_color = Color("#8f5946")
+	npc1.pants_color = Color("#343942")
+	npc1.hair_color = Color("#4a2f22")
 	npc1.waypoints = [
-		_floor_0.ground_layer.map_to_local(Vector2i(-9, -4)),
-		_floor_0.ground_layer.map_to_local(Vector2i(-5, -4)),
-		_floor_0.ground_layer.map_to_local(Vector2i(-5, 0)),
-		_floor_0.ground_layer.map_to_local(Vector2i(-9, 0)),
+		_floor_0.ground_layer.map_to_local(Vector2i(-5, -3)),
+		_floor_0.ground_layer.map_to_local(Vector2i(-2, -3)),
+		_floor_0.ground_layer.map_to_local(Vector2i(-2, 1)),
+		_floor_0.ground_layer.map_to_local(Vector2i(-5, 1)),
 	]
 	npc1.position = npc1.waypoints[0]
 	_floor_0.y_sort_root.add_child(npc1)
 
 	var npc2: NPC = NPC.new()
 	npc2.npc_name = "Carlos"
+	npc2.shirt_color = Color("#587052")
+	npc2.pants_color = Color("#3d3a35")
+	npc2.hair_color = Color("#2b2420")
 	npc2.waypoints = [
-		_floor_0.ground_layer.map_to_local(Vector2i(1, -4)),
-		_floor_0.ground_layer.map_to_local(Vector2i(5, -4)),
-		_floor_0.ground_layer.map_to_local(Vector2i(5, 0)),
-		_floor_0.ground_layer.map_to_local(Vector2i(1, 0)),
+		_floor_0.ground_layer.map_to_local(Vector2i(1, 1)),
+		_floor_0.ground_layer.map_to_local(Vector2i(5, 1)),
+		_floor_0.ground_layer.map_to_local(Vector2i(5, 4)),
+		_floor_0.ground_layer.map_to_local(Vector2i(1, 4)),
 	]
 	npc2.position = npc2.waypoints[0]
 	_floor_0.y_sort_root.add_child(npc2)
 
-	# A police officer.
+	# A police officer patrolling the plaza when wanted_level == 0.
 	var police: PoliceNPC = PoliceNPC.new()
-	police.position = _floor_0.ground_layer.map_to_local(Vector2i(0, 6))
+	police.waypoints = [
+		_floor_0.ground_layer.map_to_local(Vector2i(-3, 5)),
+		_floor_0.ground_layer.map_to_local(Vector2i(2, 5)),
+		_floor_0.ground_layer.map_to_local(Vector2i(2, 1)),
+		_floor_0.ground_layer.map_to_local(Vector2i(-3, 1)),
+	]
+	police.position = police.waypoints[0]
 	_floor_0.y_sort_root.add_child(police)
 
 	# A restricted zone (trespass area).
