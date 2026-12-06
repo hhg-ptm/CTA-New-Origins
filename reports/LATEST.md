@@ -1,4 +1,37 @@
-# Última actualización: K1.9 COMPLETADO — TimedAction en acciones reales; se pasa a informe global
+# Última actualización: K1.5-fix COMPLETADO — overlay de luz causaba pantalla negra
+
+## K1.5-fix: la escena arrancaba en negro (LightRenderer)
+
+**Síntoma:** `main.tscn` arrancaba pero el mundo se veía negro; solo HUD/textos.
+
+**Causa:** `LightRenderer` cubre la cámara con un `Polygon2D` (`z_index 3900`) y
+el shader `light_grid.gdshader` usaba `blend_mix`, por lo que tapaba el mundo con
+un gris opaco `ambient_min = 0.15` (≈ 38/255), fijo de día y de noche.
+
+**Corrección:**
+- Shader: `blend_mul` + `COLOR = vec4(light, light, light, 1.0)`.
+- `DayNightCycle.get_ambient_light()`: 1.0 de día, 0.65 de noche.
+- `LightRenderer` actualiza `ambient_min` con ese valor cada 0.1 s.
+- `HUDTheme`: eliminado `load("uid://default_font")` inexistente.
+- Test nuevo en `phaseG_tests.gd` (mutación `blend_mix` → falla).
+
+**Tests:** `tools/verify.ps1` **ALL PASS**; `phaseG` **11/0**; headless
+`main.tscn` exit 0. Capturas en `C:\Users\cerbe\AppData\Local\Temp\opencode\`
+(`fix_light_8/12/22.png`, `fix_main_*.png`, `movie_fix/`).
+
+**Pendiente:** solape del `HealthPanel` con los textos legacy de `main.tscn`
+(no bloquea el render). Informe: `reports/K1.5-fix-overlay-luz/REPORT.md`.
+
+**Validación (sí/no):**
+1. ¿Ves el mundo isométrico al arrancar en vez de una pantalla negra?
+2. ¿El HUD se lee sobre el mundo sin que este desaparezca?
+3. A las 08:00, ¿la escena está iluminada de día?
+4. Avanzando con `T` hasta ~22:00, ¿sigue viéndose el entorno (oscuro, no negro)?
+5. ¿Ves textos solapados arriba a la izquierda (salud sobre título/fecha)?
+
+---
+
+
 
 ## K1.9: TimedAction en acciones reales (recoger, comer, equipar, abrir) y bloqueo de sprint por agotamiento ✅
 

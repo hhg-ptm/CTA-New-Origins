@@ -83,3 +83,9 @@
 - Para decidir si un edificio tapa al jugador no sirve comparar la profundidad `x+y` con la esquina trasera: en `(3,-6)` da -3 frente a -4 y no detecta el lado norte. Hay que usar las caras: norte (`y < min_y`) u oeste (`x < min_x`), y después la columna de pantalla `x-y` con una celda de margen para el alero y la altura proyectada.
 - La silueta solo resuelve el síntoma visual; el recorte interior y el fundido de tejado deben seguir dependiendo exclusivamente de estar dentro del edificio.
 - Validar con capturas en varios puntos del camino, no una sola: centro del lado norte, lateral oeste y esquina noreste, además del estado contrario delante de la fachada.
+
+## Pantalla negra por overlay de luz (K1.5-fix)
+- Un shader de iluminación con `blend_mix` no multiplica la escena: la tapa. Si el `Polygon2D` cubre la cámara y el color sale de `max(luz, ambiente)`, un `ambient_min` bajo pinta un gris opaco sobre todo el mundo (0.15 × 255 ≈ 38) y deja solo la UI visible. Para oscurecer hay que usar `blend_mul` y devolver `vec4(light, light, light, 1.0)`; el ambiente debe venir del ciclo día/noche (1.0 de día), no de una constante baja.
+- El síntoma se diagnostica midiendo el color plano de una captura: si todo el mundo es el mismo valor y el HUD se dibuja, no es la cámara ni el velo de percepción. Desactivar solo el overlay sospechoso y volver a capturar aísla la causa en un paso.
+- Un `load("uid://...")` inventado no rompe el arranque, pero ensucia cada log con `Invalid UID`; usar el recurso real o dejar que el tema del motor aporte la fuente.
+- Las pruebas de blend no pueden ser solo lógicas: leer el `render_mode` del shader y mutarlo a `blend_mix` demuestra que la prueba falla cuando vuelve el bug.

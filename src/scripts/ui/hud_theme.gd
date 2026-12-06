@@ -39,6 +39,6 @@ extends Resource
 
 
 func _init() -> void:
-	# Valores por defecto si no se asignan en el inspector
-	if font == null:
-		font = load("uid://default_font") # Se asignará desde el Theme real
+	# La fuente por defecto la aporta el tema del motor. Aquí no se carga
+	# ningún recurso: `font` queda nulo hasta que se asigne uno real.
+	pass

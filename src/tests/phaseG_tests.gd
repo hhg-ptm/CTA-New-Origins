@@ -9,6 +9,7 @@ func _ready() -> void:
 	_test_light_grid()
 	_test_field_of_view()
 	_test_day_night_canvas_loads()
+	_test_light_overlay_multiplies()
 
 	print("[TESTS PG] %d passed, %d failed" % [_passes, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -54,3 +55,17 @@ func _test_field_of_view() -> void:
 func _test_day_night_canvas_loads() -> void:
 	var script: GDScript = load("res://scripts/world/day_night_canvas.gd") as GDScript
 	_check(script != null, "DayNightCanvas script se carga")
+
+
+## Regresión del bug de pantalla negra (K1.5-fix): el overlay de luz debe
+## MULTIPLICAR la escena, no taparla con un gris opaco.
+func _test_light_overlay_multiplies() -> void:
+	var code: String = FileAccess.get_file_as_string("res://shaders/light_grid.gdshader")
+	_check(code.contains("render_mode unshaded, blend_mul"), "light_grid.gdshader usa blend_mul")
+
+	var dnc: DayNightCycle = DayNightCycle.new()
+	dnc.color = Color(1.0, 0.99, 0.96)
+	_check(dnc.get_ambient_light() >= 0.99, "Ambiente de día no oscurece")
+	dnc.color = Color(0.14, 0.17, 0.28)
+	_check(dnc.get_ambient_light() <= 0.7, "Ambiente de noche oscurece pero no a negro")
+	dnc.free()

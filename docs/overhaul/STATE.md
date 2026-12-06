@@ -2,7 +2,33 @@
 
 ## Tarea actual
 
-Informe global (tras K1.9 completado).
+K1.5-fix completado (pantalla negra) y pendiente de validación visual del
+usuario. Después: informe global.
+
+### K1.5-fix COMPLETADO: pantalla negra por el overlay de luz
+
+**Síntoma:** `main.tscn` arrancaba con el mundo negro; solo se veía HUD/textos.
+
+**Causa:** `LightRenderer` dibuja un `Polygon2D` que cubre la cámara
+(`z_index 3900`). `light_grid.gdshader` usaba `blend_mix`, así que en vez de
+multiplicar la escena la tapaba con un gris opaco (`ambient_min = 0.15` ≈ 38).
+
+**Corrección:**
+- `src/shaders/light_grid.gdshader`: `blend_mul` y `COLOR = vec4(light,...)`.
+- `src/scripts/world/day_night_cycle.gd`: `get_ambient_light()` (día 1.0,
+  noche 0.65).
+- `src/scripts/systems/light_renderer.gd`: `ambient_min` dinámico cada 0.1 s.
+- `src/scripts/ui/hud_theme.gd`: sin `load("uid://default_font")` inexistente.
+- `src/tests/phaseG_tests.gd`: prueba de regresión del blend y del ambiente.
+
+**Evidencia:** `tools/verify.ps1` **ALL PASS**; `phaseG` **11/0**; mutación a
+`blend_mix` → 10/1; headless `main.tscn` exit 0; capturas renderizadas de calle,
+interior, planta 1 y horas 08/12/22 en
+`C:\Users\cerbe\AppData\Local\Temp\opencode\`.
+
+**Pendiente:** el `HealthPanel` se solapa con los textos legacy de `main.tscn`
+(visible en las capturas). No afecta al render del mundo; se decide tras la
+validación. Informe: `reports/K1.5-fix-overlay-luz/REPORT.md`.
 
 ### K1.9 COMPLETADO: TimedAction en acciones reales y bloqueo de sprint por agotamiento
 

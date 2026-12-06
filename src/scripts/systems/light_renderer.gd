@@ -116,6 +116,14 @@ func force_update() -> void:
 
 
 func _update_light() -> void:
+	# Ambiente dia/noche: de dia 1.0 (no oscurece), de noche 0.65.
+	var day_night: DayNightCycle = get_parent().get_node_or_null("DayNightCycle") as DayNightCycle
+	var ambient: float = 1.0
+	if day_night != null and day_night.has_method("get_ambient_light"):
+		ambient = day_night.call("get_ambient_light")
+	ambient_min = ambient
+	if _material != null:
+		_material.set_shader_parameter("ambient_min", ambient_min)
 	# Propagar luz desde todas las fuentes en todas las plantas
 	for idx: int in _floor_manager.get_floor_indices():
 		var level: FloorLevel = _floor_manager.get_floor(idx)

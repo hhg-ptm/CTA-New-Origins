@@ -1,12 +1,16 @@
 shader_type canvas_item;
 
 // Global lighting from LightGrid (BFS propagation per tile, 1 pixel per tile).
-// Sampled in world space and modulated onto the scene.
+// Sampled in world space and multiplied onto the scene.
 //
 // The LightGrid texture is 1 pixel = 1 tile. We convert world position to
 // tile coordinates (same isometric projection as perception shader) and sample.
+//
+// Importante: se dibuja con blend_mul para oscurecer la escena, no con
+// blend_mix. Con blend_mix el polígono tapaba el mundo entero con un gris
+// opaco (pantalla negra).
 
-render_mode unshaded, blend_mix;
+render_mode unshaded, blend_mul;
 
 uniform sampler2D light_texture : filter_linear, repeat_disable;
 uniform vec2 grid_origin = vec2(-32.0, -32.0);
@@ -35,8 +39,8 @@ void fragment() {
 	float light = texture(light_texture, mask_uv).r * inside;
 
 	// Clamp to ambient minimum (never fully black)
-	light = max(light, ambient_min);
+	light = clamp(max(light, ambient_min), 0.0, 1.0);
 
-	// Modulate the base color
-	COLOR = texture(TEXTURE, UV) * COLOR * vec4(light, light, light, 1.0);
+	// Multiplica el color ya dibujado debajo (blend_mul).
+	COLOR = vec4(light, light, light, 1.0);
 }

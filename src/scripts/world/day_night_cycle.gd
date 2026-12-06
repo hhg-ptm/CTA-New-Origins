@@ -20,6 +20,14 @@ func _update_color() -> void:
 		color = _gradient.sample(GameTime.get_day_progress())
 
 
+## Nivel de luz ambiente para el LightGrid (0..1). De día es 1.0 (no oscurece
+## nada); de noche baja a 0.65 para que las farolas destaquen sin dejar la
+## pantalla negra. La oscuridad global la sigue aplicando este CanvasModulate.
+func get_ambient_light() -> float:
+	var lum: float = color.get_luminance()
+	return lerpf(0.65, 1.0, smoothstep(0.17, 0.95, lum))
+
+
 func _build_default_gradient() -> void:
 	_gradient = Gradient.new()
 	# Stops at normalized time-of-day: 0.0 = 00:00, 0.5 = 12:00, 1.0 = 24:00
