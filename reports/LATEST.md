@@ -24,6 +24,23 @@ Informe: `reports/K1.5-D1-D7/REPORT.md`.
 8-dir pre-renderizado. No verificado: input real de teclado/ratón y rendimiento
 con muchos NPC.
 
+## Validación visual (responde sí/no)
+
+Abre el juego (Nueva partida), sin pulsar F3, y comprueba:
+
+1. ¿Ves solo el HUD nuevo (salud arriba a la derecha) y ya no aparece el bloque
+   de título/fecha/necesidades arriba a la izquierda?
+2. ¿La imagen tiene una viñeta/grano sutil en los bordes sin que el centro se
+   oscurezca ni se vuelva negro?
+3. Al recoger un objeto o abrir una puerta con E, ¿aparece una barra con
+   etiqueta centrada en la parte baja de la pantalla?
+4. ¿Ves a los vecinos (cápsulas) caminando por la calle además de tu personaje?
+5. Pulsa F3: ¿aparece el texto de depuración antiguo? Vuelve a pulsar F3 y
+   ¿desaparece?
+
+Si alguna respuesta es «no», dime cuál y la captura o descripción; no sigo con
+D6 ni con el informe global hasta tu validación.
+
 ---
 
 # Última actualización: auditoría desde V3 COMPLETADA — 10 defectos abiertos
