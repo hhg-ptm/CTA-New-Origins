@@ -1,3 +1,31 @@
+# Última actualización: correcciones D1–D5, D7 y D8 COMPLETADAS
+
+## Correcciones tras la auditoría (HEAD anterior b5bfadb)
+
+Informe: `reports/K1.5-D1-D7/REPORT.md`.
+
+- **D1:** el PostProcess cubre el viewport (0,0)-(1280,720); viñeta/grano
+  visibles.
+- **D2:** el shader usa la planta activa: `used_g0=true`, `grid0 max=0.9`.
+- **D3/D4:** `HealthPanel` arriba-derecha (1060,16); `ActionProgress` centrada
+  abajo (510,572) con barra visible durante acciones.
+- **D5:** el texto legacy solo aparece con F3; título actualizado (D10).
+- **D7:** NPC con viewport del pool (3 NPC, `anim=walk`, textura 128×256).
+- **D8:** eliminado el aviso `frame = 2`.
+- **D9:** `phaseK1_5_test_runner` con 20 comprobaciones permanentes.
+
+**Evidencia:** `tools/verify.ps1` **ALL PASS**; `phaseK1_5` **20/0**;
+`main.tscn` headless **exit 0**. Capturas en
+`C:\Users\cerbe\AppData\Local\Temp\opencode\`:
+`k15_main_day.png`, `k15_main_night.png`, `k15_hud_action.png`,
+`k15_npc_framed.png`.
+
+**Sigue abierto:** D6 (menú contextual sin disparador) y el LOD con fallback
+8-dir pre-renderizado. No verificado: input real de teclado/ratón y rendimiento
+con muchos NPC.
+
+---
+
 # Última actualización: auditoría desde V3 COMPLETADA — 10 defectos abiertos
 
 ## Auditoría de K1.5–K1.9 (HEAD cdfabf8)

@@ -89,3 +89,10 @@
 - El síntoma se diagnostica midiendo el color plano de una captura: si todo el mundo es el mismo valor y el HUD se dibuja, no es la cámara ni el velo de percepción. Desactivar solo el overlay sospechoso y volver a capturar aísla la causa en un paso.
 - Un `load("uid://...")` inventado no rompe el arranque, pero ensucia cada log con `Invalid UID`; usar el recurso real o dejar que el tema del motor aporte la fuente.
 - Las pruebas de blend no pueden ser solo lógicas: leer el `render_mode` del shader y mutarlo a `blend_mix` demuestra que la prueba falla cuando vuelve el bug.
+
+## HUD, post-proceso y NPC (K1.5-K1.9)
+- Un `Polygon2D` de post-proceso en un `CanvasLayer` usa coordenadas de pantalla: el polígono debe medir `get_visible_rect().size`, no 2×2. Si el shader funciona al forzarlo a pantalla completa, el bug es la geometría, no el shader.
+- Anclar un `Control` con `anchors_preset` sin offsets puede dejarlo en (0,0) o fuera de pantalla según el crecimiento mínimo. Para arriba-derecha y centro-abajo, fijar `anchor_*` y `offset_*` explícitos y comprobar posición/tamaño en ejecución, no solo que el nodo exista.
+- Un `SubViewport` de personaje debe estar en el árbol antes de leer su textura: si no, `_ready` no crea la cámara/escena 3D y la textura sale vacía aunque tenga el tamaño correcto. El pool debe añadirlo como hijo y desactivar `render_target_update_mode` al liberarlo.
+- Las animaciones de `AnimationPlayer` en bibliotecas con nombre necesitan el prefijo (`default/walk`); para `play("walk")` la biblioteca debe llamarse `""`. Las pistas se resuelven contra `root_node`, así que no repitas el nombre del nodo raíz en la ruta.
+- Los NPC sin hijos visuales existen y se mueven, pero no se ven; conviene probar el pool con una captura centrada en un NPC, no solo comprobar que el nodo está en el árbol.

@@ -30,7 +30,6 @@ polygon = PackedVector2Array(-18, 0, -12, -6, 0, -9, 12, -6, 18, 0, 12, 6, 0, 9,
 [node name="CharacterSprite" type="Sprite2D" parent="."]
 offset = Vector2(0, -20)
 centered = true
-frame = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_feet")

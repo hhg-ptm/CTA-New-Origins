@@ -90,6 +90,8 @@ func _ready() -> void:
 	_material.set_shader_parameter("noise_texture", _noise_texture)
 
 	_build_overlay()
+	if not get_viewport().size_changed.is_connected(_fit_overlay_to_viewport):
+		get_viewport().size_changed.connect(_fit_overlay_to_viewport)
 
 
 func _build_overlay() -> void:
@@ -97,12 +99,6 @@ func _build_overlay() -> void:
 		return
 	_overlay = Polygon2D.new()
 	_overlay.name = "PostProcessOverlay"
-	_overlay.polygon = PackedVector2Array([
-		Vector2(-1, -1),
-		Vector2(1, -1),
-		Vector2(1, 1),
-		Vector2(-1, 1),
-	])
 	_overlay.uv = PackedVector2Array([
 		Vector2(0, 0),
 		Vector2(1, 0),
@@ -115,6 +111,21 @@ func _build_overlay() -> void:
 	_overlay.z_index = 4000
 	_overlay.antialiased = false
 	add_child(_overlay)
+	_fit_overlay_to_viewport()
+
+
+## El quad debe cubrir toda la pantalla. Antes medía 2x2 px en el origen y el
+## post-proceso nunca se veía (D1 de la auditoría).
+func _fit_overlay_to_viewport() -> void:
+	if _overlay == null:
+		return
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	_overlay.polygon = PackedVector2Array([
+		Vector2(0.0, 0.0),
+		Vector2(screen.x, 0.0),
+		Vector2(screen.x, screen.y),
+		Vector2(0.0, screen.y),
+	])
 
 
 # Setters/Getters para parámetros exportados

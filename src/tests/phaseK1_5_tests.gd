@@ -1,0 +1,136 @@
+extends Node
+## Tests permanentes de las entregas K1.5-K1.9 (auditoría 2026-12-06).
+## Cubren los defectos D1-D4, D7 y D8 sin depender de renderizado real.
+
+var _passes: int = 0
+var _failures: int = 0
+
+
+func _ready() -> void:
+	await _test_post_process_covers_viewport()
+	await _test_hud_layout()
+	await _test_action_progress_flow()
+	await _test_npc_visual_node()
+	_test_light_renderer_active_floor()
+	_test_player_sprite_frame()
+
+	print("[TESTS K1.5] %d passed, %d failed" % [_passes, _failures])
+	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _check(condition: bool, message: String) -> void:
+	if condition:
+		_passes += 1
+	else:
+		_failures += 1
+		printerr("[FAIL] " + message)
+
+
+## D1: el quad del post-proceso debe cubrir el viewport, no medir 2x2 px.
+func _test_post_process_covers_viewport() -> void:
+	var pp: PostProcess = PostProcess.new()
+	add_child(pp)
+	await get_tree().process_frame
+	var overlay: Polygon2D = pp.get("_overlay") as Polygon2D
+	_check(overlay != null, "PostProcess crea PostProcessOverlay")
+	if overlay != null:
+		var min_p: Vector2 = Vector2(INF, INF)
+		var max_p: Vector2 = Vector2(-INF, -INF)
+		for p: Vector2 in overlay.polygon:
+			min_p = min_p.min(p)
+			max_p = max_p.max(p)
+		var screen: Vector2 = get_viewport().get_visible_rect().size
+		_check(min_p.is_equal_approx(Vector2.ZERO), "PostProcess empieza en (0,0)")
+		_check((max_p - min_p).is_equal_approx(screen),
+			"PostProcess cubre el viewport (%s vs %s)" % [max_p - min_p, screen])
+	pp.queue_free()
+	await get_tree().process_frame
+
+
+## D3/D4: salud arriba-derecha, barra de acción centrada y con tamaño.
+func _test_hud_layout() -> void:
+	var hud: HUD = HUD.new()
+	add_child(hud)
+	await get_tree().process_frame
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	var health: Control = hud.get_node("HealthPanel") as Control
+	var moodle: Control = hud.get_node("MoodlePanel") as Control
+	var action: Control = hud.get_node("ActionProgress") as Control
+
+	_check(health.global_position.x > screen.x * 0.5,
+		"HealthPanel está en la mitad derecha (x=%.0f)" % health.global_position.x)
+	_check(health.global_position.x + health.size.x <= screen.x + 1.0,
+		"HealthPanel no se sale por la derecha")
+	_check(moodle.global_position.x < screen.x * 0.5,
+		"MoodlePanel está en la mitad izquierda")
+	_check(action.size.x >= 200.0 and action.size.y > 0.0,
+		"ActionProgress tiene tamaño propio (%s)" % action.size)
+	var center_x: float = action.global_position.x + action.size.x * 0.5
+	_check(absf(center_x - screen.x * 0.5) < 2.0,
+		"ActionProgress está centrada (centro=%.0f, pantalla=%.0f)" % [center_x, screen.x * 0.5])
+	_check(not action.visible, "ActionProgress empieza oculta")
+
+	# D5: el bloque de texto legacy solo aparece con debug activo.
+	var legacy: Label = hud.get_node("LegacyDebugHUD") as Label
+	_check(legacy.visible == false, "HUD legacy oculto sin debug")
+	hud.queue_free()
+	await get_tree().process_frame
+
+
+## D4: la barra se muestra, progresa, completa y se oculta.
+func _test_action_progress_flow() -> void:
+	var action: ActionProgress = ActionProgress.new()
+	action.position = Vector2.ZERO
+	action.size = Vector2(260, 64)
+	add_child(action)
+	await get_tree().process_frame
+	var state: Dictionary = {"done": false}
+	action.start(0.12, "Prueba", func() -> void: state["done"] = true)
+	_check(action.visible, "ActionProgress visible al empezar")
+	await get_tree().create_timer(0.25).timeout
+	_check(bool(state["done"]), "ActionProgress llama a on_complete")
+	_check(not action.visible, "ActionProgress se oculta al terminar")
+	action.queue_free()
+	await get_tree().process_frame
+
+
+## D7: los NPC deben tener un nodo visual (sprite) aunque el pool no exista
+## en headless. El render 3D se comprueba en la escena principal.
+func _test_npc_visual_node() -> void:
+	var npc: NPC = NPC.new()
+	npc.waypoints = []
+	add_child(npc)
+	await get_tree().process_frame
+	_check(npc.get_node_or_null("CharacterSprite") != null, "NPC tiene CharacterSprite")
+	var dir: int = npc.get_visual_direction()
+	_check(dir >= 0 and dir <= 7, "NPC expone dirección visual 0-7")
+	npc.queue_free()
+	await get_tree().process_frame
+
+
+## D2: el overlay debe muestrear la planta activa, no la última creada.
+func _test_light_renderer_active_floor() -> void:
+	var lr: LightRenderer = LightRenderer.new()
+	var grids: Dictionary = {
+		0: LightGrid.new(2, 2),
+		1: LightGrid.new(2, 2),
+	}
+	lr.set("_light_grids", grids)
+	GameState.current_floor = 0
+	_check(int(lr.call("_resolve_active_floor")) == 0, "Luz usa la planta 0 si el jugador está en 0")
+	GameState.current_floor = 1
+	_check(int(lr.call("_resolve_active_floor")) == 1, "Luz usa la planta 1 si el jugador está en 1")
+	GameState.current_floor = 9
+	_check(int(lr.call("_resolve_active_floor")) == 0, "Luz cae a la primera planta si la activa no existe")
+	GameState.current_floor = 0
+	lr.free()
+
+
+## D8: el sprite del jugador no debe arrancar en un frame inexistente.
+func _test_player_sprite_frame() -> void:
+	var scene: PackedScene = load("res://scenes/entities/player.tscn") as PackedScene
+	var player: Node = scene.instantiate()
+	var sprite: Sprite2D = player.get_node("CharacterSprite") as Sprite2D
+	_check(sprite.frame == 0, "CharacterSprite del jugador empieza en frame 0")
+	_check(sprite.hframes * sprite.vframes == 1, "Sprite del jugador es de un solo frame")
+	player.free()

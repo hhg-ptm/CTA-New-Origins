@@ -16,21 +16,26 @@ func _init(max_size: int = 16) -> void:
 	_max_pool_size = max_size
 
 
+func _ready() -> void:
+	add_to_group(&"viewport_pool")
+
+
 func acquire(user_id: int, use_3d: bool = true) -> CharacterViewport:
+	var existing: CharacterViewport = _in_use.get(user_id, null)
+	if existing != null:
+		return existing
 	var vp: CharacterViewport
 	if _available.size() > 0:
 		vp = _available.pop_back()
 	else:
-		if _in_use.size() >= _max_pool_size:
-			# Pool lleno: crear uno temporal (no pooled).
-			vp = VIEWPORT_SCRIPT.new() as CharacterViewport
-			vp.use_3d_model = use_3d
-			vp.size = Vector2i(128, 256)
-			return vp
 		vp = VIEWPORT_SCRIPT.new() as CharacterViewport
-		vp.use_3d_model = use_3d
-		vp.size = Vector2i(128, 256)
+	# El SubViewport debe estar en el árbol para que su _ready cree la escena
+	# 3D y la cámara; si no, la textura sale vacía.
+	if not vp.is_inside_tree():
+		add_child(vp)
 	vp.use_3d_model = use_3d
+	vp.size = Vector2i(128, 256)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_in_use[user_id] = vp
 	return vp
 
@@ -39,6 +44,8 @@ func release(user_id: int) -> void:
 	if _in_use.has(user_id):
 		var vp: CharacterViewport = _in_use[user_id]
 		_in_use.erase(user_id)
+		# Dejar de renderizar mientras está libre (ahorra GPU).
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		if _available.size() < _max_pool_size:
 			# Resetear estado.
 			vp.set_animation_state("idle")

@@ -6,6 +6,10 @@ Alcance: todo lo entregado después de R12 (`29016c7..HEAD`), más las
 correcciones posteriores (`7195014`, `7365326`, `512e2bd`, `de2396d`) y el fix
 de hoy.
 
+> **Estado posterior:** el usuario aprobó corregir D1–D5, D2 y D7, más tests.
+> Ya están corregidos D1, D2, D3, D4, D5, D7, D8 y D9 (parcial); D10 también.
+> Sigue abierto D6. Detalle y evidencia: `reports/K1.5-D1-D7/REPORT.md`.
+
 ## Método
 
 - Historial y documentación: `git log 29016c7..HEAD`, `docs/overhaul/STATE.md`,

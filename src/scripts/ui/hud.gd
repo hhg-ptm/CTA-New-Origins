@@ -44,18 +44,29 @@ func _build_ui() -> void:
 	# Panel de moodles (arriba-izquierda)
 	_moodle_panel = MoodlePanel.new()
 	_moodle_panel.name = "MoodlePanel"
-	_moodle_panel.anchors_preset = Control.PRESET_TOP_LEFT
-	_moodle_panel.offset_left = 16
-	_moodle_panel.offset_top = 16
+	_moodle_panel.anchor_left = 0.0
+	_moodle_panel.anchor_right = 0.0
+	_moodle_panel.offset_left = 16.0
+	_moodle_panel.offset_right = 216.0
+	_moodle_panel.offset_top = 16.0
+	_moodle_panel.offset_bottom = 200.0
+	_moodle_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_moodle_panel.visible = true
 	add_child(_moodle_panel)
 
 	# Panel de salud (arriba-derecha)
 	_health_panel = HealthPanel.new()
 	_health_panel.name = "HealthPanel"
-	_health_panel.anchors_preset = Control.PRESET_TOP_RIGHT
-	_health_panel.offset_right = -16
-	_health_panel.offset_top = 16
+	_health_panel.anchor_left = 1.0
+	_health_panel.anchor_top = 0.0
+	_health_panel.anchor_right = 1.0
+	_health_panel.anchor_bottom = 0.0
+	_health_panel.offset_left = -220.0
+	_health_panel.offset_right = -16.0
+	_health_panel.offset_top = 16.0
+	_health_panel.offset_bottom = 200.0
+	_health_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_health_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_health_panel.visible = true
 	add_child(_health_panel)
 
@@ -68,8 +79,16 @@ func _build_ui() -> void:
 	# Barra de progreso de acciones (centro-abajo)
 	_action_progress = ActionProgress.new()
 	_action_progress.name = "ActionProgress"
-	_action_progress.anchors_preset = Control.PRESET_CENTER_BOTTOM
-	_action_progress.offset_bottom = -80
+	_action_progress.anchor_left = 0.5
+	_action_progress.anchor_top = 1.0
+	_action_progress.anchor_right = 0.5
+	_action_progress.anchor_bottom = 1.0
+	_action_progress.offset_left = -130.0
+	_action_progress.offset_top = -148.0
+	_action_progress.offset_right = 130.0
+	_action_progress.offset_bottom = -76.0
+	_action_progress.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_action_progress.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_action_progress.visible = false
 	add_child(_action_progress)
 

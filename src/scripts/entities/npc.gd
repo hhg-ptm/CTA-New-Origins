@@ -1,6 +1,11 @@
 class_name NPC
 extends CharacterBody2D
 ## Fictional civilian NPC with a simple waypoint routine.
+## K1.6/D7: usa un CharacterViewport del pool (cápsula 3D -> textura 2D) para
+## que los viandantes sean visibles en la escena principal.
+
+const VIEWPORT_POOL_GROUP: StringName = &"viewport_pool"
+const VIEWPORT_SCRIPT: Script = preload("res://scripts/render/character_viewport.gd")
 
 @export var npc_name: String = "Vecino"
 @export var walk_speed: float = 90.0
@@ -10,9 +15,15 @@ var _waypoint_index: int = 0
 var _pause_timer: float = 0.0
 var _lod_skip: int = 0
 
+var _char_viewport: CharacterViewport = null
+var _viewport_pool: Node = null
+var _sprite: Sprite2D = null
+var _last_dir: int = 2
+
 
 func _ready() -> void:
 	add_to_group(&"npc")
+	_setup_visual()
 	if get_node_or_null("CollisionShape2D") == null:
 		var shape: CollisionShape2D = CollisionShape2D.new()
 		var circle: CircleShape2D = CircleShape2D.new()
@@ -21,7 +32,41 @@ func _ready() -> void:
 		add_child(shape)
 
 
+func _setup_visual() -> void:
+	_sprite = Sprite2D.new()
+	_sprite.name = "CharacterSprite"
+	_sprite.offset = Vector2(0, -20)
+	_sprite.centered = true
+	add_child(_sprite)
+	# En headless (tests) no hace falta renderizar el modelo 3D.
+	if OS.has_feature("headless"):
+		return
+	_viewport_pool = get_tree().get_first_node_in_group(VIEWPORT_POOL_GROUP)
+	if _viewport_pool != null:
+		_char_viewport = _viewport_pool.call("acquire", get_instance_id(), true) as CharacterViewport
+	else:
+		# Fallback: viewport local si el pool aún no existe.
+		_char_viewport = VIEWPORT_SCRIPT.new() as CharacterViewport
+		_char_viewport.use_3d_model = true
+		_char_viewport.size = Vector2i(128, 256)
+		add_child(_char_viewport)
+	if _char_viewport != null:
+		_sprite.texture = _char_viewport.get_texture()
+
+
+func _exit_tree() -> void:
+	if _viewport_pool != null and is_instance_valid(_viewport_pool) and _char_viewport != null:
+		_viewport_pool.call("release", get_instance_id())
+	_viewport_pool = null
+	_char_viewport = null
+
+
 func _physics_process(delta: float) -> void:
+	_tick(delta)
+	_update_visual()
+
+
+func _tick(delta: float) -> void:
 	if waypoints.is_empty():
 		return
 	# LOD: far NPCs update less frequently.
@@ -48,6 +93,22 @@ func _physics_process(delta: float) -> void:
 	var dir: Vector2 = to_target.normalized()
 	velocity = dir * walk_speed
 	move_and_slide()
+
+
+func _update_visual() -> void:
+	if _char_viewport == null or _sprite == null:
+		return
+	var moving: bool = velocity.length() > 5.0
+	if not velocity.is_zero_approx():
+		_last_dir = IsoMath.get_direction_index_8(velocity)
+	_char_viewport.set_direction(_last_dir)
+	_char_viewport.set_animation_state("walk" if moving else "idle")
+	_sprite.texture = _char_viewport.get_texture()
+
+
+## Dirección visual actual (0-7). Expuesta para tests.
+func get_visual_direction() -> int:
+	return _last_dir
 
 
 func interact(_actor: Node2D) -> void:

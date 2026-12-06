@@ -57,6 +57,7 @@ func _ready() -> void:
 	_update_clock()
 	_update_status()
 	_debug_label.visible = GameState.debug_mode
+	_set_legacy_text_visible(GameState.debug_mode)
 
 
 func _process(delta: float) -> void:
@@ -91,7 +92,19 @@ func _on_game_paused(is_paused: bool) -> void:
 
 func _on_debug_mode_toggled(enabled: bool) -> void:
 	_debug_label.visible = enabled
+	_set_legacy_text_visible(enabled)
 	_update_status()
+
+
+## El bloque de texto clásico (título, fecha, estado, necesidades y controles)
+## solo se muestra en modo debug F3. El HUD nuevo es la interfaz normal.
+func _set_legacy_text_visible(enabled: bool) -> void:
+	var box: Node = get_node_or_null("UI/MarginContainer/VBoxContainer")
+	if box == null:
+		return
+	for child: Node in box.get_children():
+		if child is Label:
+			(child as Label).visible = enabled
 
 
 func _on_player_floor_changed(_new_floor: int) -> void:

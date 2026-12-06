@@ -2,9 +2,26 @@
 
 ## Tarea actual
 
-Auditoría desde V3 completada. Pendiente de decisión: corregir los defectos
-D1–D7 del informe `reports/auditoria-V3-K1.9/REPORT.md` (empezando por
-PostProcess y la UI visible). Después: informe global.
+Correcciones D1–D5, D7 y D8 aplicadas y verificadas (informe
+`reports/K1.5-D1-D7/REPORT.md`). Pendiente: D6 (menú contextual), LOD/fallback
+8-dir de los NPC, validación visual del usuario e informe global.
+
+### Correcciones K1.5–K1.9 (HEAD anterior b5bfadb)
+
+**Hecho:**
+- PostProcess cubre el viewport (1280×720) y se reajusta al cambiar tamaño.
+- `HealthPanel` arriba-derecha (1060,16); `ActionProgress` centrada abajo
+  (510,572), visible con barra durante acciones; texto legacy solo en F3.
+- Luz: el shader usa la planta activa (`used_g0=true`, `grid0 max=0.9`).
+- NPC visibles con viewport del pool (3 NPC, `anim=walk`, 128×256).
+- Eliminado el aviso `frame = 2`; título actualizado.
+- `phaseK1_5_test_runner`: 20 comprobaciones permanentes en `verify.ps1`.
+
+**Evidencia:** `verify.ps1` ALL PASS, `phaseK1_5` 20/0, headless exit 0;
+capturas `k15_*.png` en `C:\Users\cerbe\AppData\Local\Temp\opencode\`.
+
+**Abierto:** D6 (menú contextual), fallback 8-dir del pool sin usar, input real
+y rendimiento con muchos NPC «no verificado».
 
 ### Auditoría K1.5–K1.9 (HEAD cdfabf8)
 

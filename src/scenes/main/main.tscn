@@ -33,18 +33,21 @@ mouse_filter = 2
 theme_override_constants/separation = 8
 
 [node name="TitleLabel" type="Label" parent="UI/MarginContainer/VBoxContainer"]
+visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
-text = "CTA: New Origins — Fase 15 (Mapa y Optimizacion)"
+text = "CTA: New Origins — Prototipo K1.9"
 
 [node name="ClockLabel" type="Label" parent="UI/MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Fecha: --/--/---- | Hora: --:--"
 
 [node name="StatusLabel" type="Label" parent="UI/MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Planta: 0 | Estado: EN EJECUCIÓN"
@@ -57,11 +60,13 @@ text = "Debug info..."
 
 [node name="NeedsLabel" type="Label" parent="UI/MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "Necesidades: --"
 
 [node name="ControlsLabel" type="Label" parent="UI/MarginContainer/VBoxContainer"]
+visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "WASD = Mover | E = Interactuar | I = Inventario | K = Crafteo | G = Soltar | C = Cortinas | F = Linterna | T = Tiempo | F3 = Debug"

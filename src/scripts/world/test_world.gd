@@ -78,6 +78,14 @@ func _ready() -> void:
 	_build_fictional_bar()
 	_spawn_street_lamps()
 
+	# K1.6: CharacterViewport pool para jugador y NPCs.
+	# Debe existir ANTES de instanciar al jugador para que su sprite use el pool.
+	# En headless, no crear pool para evitar timeouts en tests.
+	if not OS.has_feature("headless"):
+		_viewport_pool = VIEWPORT_POOL_SCRIPT.new()
+		_viewport_pool.name = "ViewportPool"
+		add_child(_viewport_pool)
+
 	_player = PLAYER_SCENE.instantiate() as PlayerController
 	_player.global_position = _floor_0.ground_layer.map_to_local(Vector2i(-1, 2))
 	_floor_manager.bind_player(_player, 0)
@@ -100,13 +108,6 @@ func _ready() -> void:
 	# En headless, desactivar para evitar timeouts en tests.
 	if not OS.has_feature("headless") and _light_renderer != null and _light_renderer.has_method("setup"):
 		_light_renderer.call("setup", _floor_manager)
-
-	# K1.6: CharacterViewport pool para jugador y NPCs.
-	# En headless, no crear pool para evitar timeouts en tests.
-	if not OS.has_feature("headless"):
-		_viewport_pool = VIEWPORT_POOL_SCRIPT.new()
-		_viewport_pool.name = "ViewportPool"
-		add_child(_viewport_pool)
 
 	# K1.7: PostProcess (viñeta, grano, color grading, bloom)
 	# En headless, no crear para evitar problemas.

@@ -138,9 +138,30 @@ func _update_light() -> void:
 
 		# Actualizar textura
 		lg.update_texture()
-		_material.set_shader_parameter("light_texture", lg.get_texture())
+
+	# El overlay solo puede muestrear una planta a la vez. Antes se asignaba
+	# dentro del bucle y ganaba siempre la última (la planta 1, vacía), por lo
+	# que la luz de las farolas de la planta 0 nunca llegaba al shader (D2).
+	var active_floor: int = _resolve_active_floor()
+	var active_grid: LightGrid = _light_grids.get(active_floor, null)
+	if _material != null and active_grid != null:
+		_material.set_shader_parameter("light_texture", active_grid.get_texture())
 		_material.set_shader_parameter("grid_origin", Vector2(_grid_origin))
 		_material.set_shader_parameter("grid_size", Vector2(_grid_size))
+
+
+## Planta cuya iluminación debe verse: la del jugador si existe en el grid.
+func _resolve_active_floor() -> int:
+	var active: int = GameState.current_floor
+	if _light_grids.has(active):
+		return active
+	if _floor_manager != null:
+		var manager_floor: int = _floor_manager.get_active_floor_index()
+		if _light_grids.has(manager_floor):
+			return manager_floor
+	var keys: Array = _light_grids.keys()
+	keys.sort()
+	return int(keys[0]) if not keys.is_empty() else 0
 
 
 func _propagate_floor_lights(level: FloorLevel, lg: LightGrid, floor_idx: int) -> void:

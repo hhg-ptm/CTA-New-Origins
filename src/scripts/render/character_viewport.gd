@@ -120,14 +120,16 @@ func _setup_placeholder_animations() -> void:
 	# Animaciones placeholder usando interpolación de propiedades.
 	# En modelo real serían Animation3D importados.
 	var lib: AnimationLibrary = AnimationLibrary.new()
-	_animation_player.add_animation_library("default", lib)
+	# Biblioteca por defecto (""), para que play("idle"/"walk") resuelva el
+	# nombre sin prefijo. Con "default" fallaba con "Animation not found".
+	_animation_player.add_animation_library("", lib)
 
 	# Idle: respiración sutil (scale Y).
 	var idle_anim: Animation = Animation.new()
 	idle_anim.length = 2.0
 	idle_anim.loop_mode = Animation.LOOP_PINGPONG
 	var track_idx: int = idle_anim.add_track(Animation.TYPE_VALUE)
-	idle_anim.track_set_path(track_idx, "CharacterRoot:MeshInstance3D:scale:y")
+	idle_anim.track_set_path(track_idx, "MeshInstance3D:scale:y")
 	idle_anim.track_insert_key(track_idx, 0.0, 1.0)
 	idle_anim.track_insert_key(track_idx, 1.0, 1.02)
 	idle_anim.track_insert_key(track_idx, 2.0, 1.0)
@@ -138,14 +140,14 @@ func _setup_placeholder_animations() -> void:
 	walk_anim.length = 0.6
 	walk_anim.loop_mode = Animation.LOOP_LINEAR
 	track_idx = walk_anim.add_track(Animation.TYPE_VALUE)
-	walk_anim.track_set_path(track_idx, "CharacterRoot:rotation:y")
+	walk_anim.track_set_path(track_idx, "rotation:y")
 	walk_anim.track_insert_key(track_idx, 0.0, 0.0)
 	walk_anim.track_insert_key(track_idx, 0.15, 0.15)
 	walk_anim.track_insert_key(track_idx, 0.3, 0.0)
 	walk_anim.track_insert_key(track_idx, 0.45, -0.15)
 	walk_anim.track_insert_key(track_idx, 0.6, 0.0)
 	track_idx = walk_anim.add_track(Animation.TYPE_VALUE)
-	walk_anim.track_set_path(track_idx, "CharacterRoot:MeshInstance3D:position:y")
+	walk_anim.track_set_path(track_idx, "MeshInstance3D:position:y")
 	walk_anim.track_insert_key(track_idx, 0.0, 0.875)
 	walk_anim.track_insert_key(track_idx, 0.15, 0.9)
 	walk_anim.track_insert_key(track_idx, 0.3, 0.875)
@@ -158,14 +160,14 @@ func _setup_placeholder_animations() -> void:
 	run_anim.length = 0.35
 	run_anim.loop_mode = Animation.LOOP_LINEAR
 	track_idx = run_anim.add_track(Animation.TYPE_VALUE)
-	run_anim.track_set_path(track_idx, "CharacterRoot:rotation:y")
+	run_anim.track_set_path(track_idx, "rotation:y")
 	run_anim.track_insert_key(track_idx, 0.0, 0.0)
 	run_anim.track_insert_key(track_idx, 0.0875, 0.25)
 	run_anim.track_insert_key(track_idx, 0.175, 0.0)
 	run_anim.track_insert_key(track_idx, 0.2625, -0.25)
 	run_anim.track_insert_key(track_idx, 0.35, 0.0)
 	track_idx = run_anim.add_track(Animation.TYPE_VALUE)
-	run_anim.track_set_path(track_idx, "CharacterRoot:MeshInstance3D:position:y")
+	run_anim.track_set_path(track_idx, "MeshInstance3D:position:y")
 	run_anim.track_insert_key(track_idx, 0.0, 0.875)
 	run_anim.track_insert_key(track_idx, 0.0875, 0.92)
 	run_anim.track_insert_key(track_idx, 0.175, 0.875)
