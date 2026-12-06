@@ -2,8 +2,25 @@
 
 ## Tarea actual
 
-K1.5-fix completado (pantalla negra) y pendiente de validación visual del
-usuario. Después: informe global.
+Auditoría desde V3 completada. Pendiente de decisión: corregir los defectos
+D1–D7 del informe `reports/auditoria-V3-K1.9/REPORT.md` (empezando por
+PostProcess y la UI visible). Después: informe global.
+
+### Auditoría K1.5–K1.9 (HEAD cdfabf8)
+
+**Pasa:** ambiente día/noche (0.968/0.653), percepción, CharacterViewport del
+jugador, recogida y puerta temporizadas, bloqueo de sprint, `RoomGrid.edge_grid`,
+shader de post-proceso y handlers del HUD.
+
+**Abierto:** PostProcess 2×2 px (invisible); LightGrid aplica la textura de la
+planta 1 (vacía) en vez de la planta 0 (farolas 0.9); `HealthPanel` y
+`ActionProgress` mal anclados; texto legacy siempre visible; menú contextual sin
+disparador; NPCs sin visual; aviso `frame=2`; sin tests de K1.5–K1.9; título
+"Fase 15" obsoleto.
+
+**Evidencia:** `tools/verify.ps1` ALL PASS, `phaseG` 11/0, headless exit 0,
+capturas y sonda en `C:\Users\cerbe\AppData\Local\Temp\opencode\`
+(`audit_hud.png`, `audit_pp_forced.png`, `audit_night_hourchanged.png`).
 
 ### K1.5-fix COMPLETADO: pantalla negra por el overlay de luz
 

@@ -1,3 +1,36 @@
+# Última actualización: auditoría desde V3 COMPLETADA — 10 defectos abiertos
+
+## Auditoría de K1.5–K1.9 (HEAD cdfabf8)
+
+Informe completo: `reports/auditoria-V3-K1.9/REPORT.md`.
+
+**Pasa:** LightGrid/DayNight/Perception (ambiente 0.968 de día, 0.653 de noche),
+CharacterViewport del jugador (SubViewport 128×256), recogida real
+(`water_bottle`, peso 3.5→4.5 kg), puerta temporizada (cerrada→abierta),
+bloqueo de sprint por fatiga (código), fixes de `RoomGrid.edge_grid`, shader
+`post_process` y argumentos del HUD.
+
+**Defectos abiertos:**
+1. PostProcess invisible: el quad mide 2×2 px (debería cubrir la pantalla).
+2. LightGrid usa siempre la textura de la última planta: `grid0 max=0.9` no se
+   aplica, `grid1 (vacía)` sí.
+3. `HealthPanel` en (0,16) en vez de arriba-derecha; se solapa con el título.
+4. `ActionProgress` en (0,0) tamaño 0×0; la barra sale arriba-izquierda.
+5. El texto legacy de `main.tscn` sigue visible siempre (no solo F3).
+6. `show_context_menu()` no se llama desde ningún input.
+7. NPCs sin visual; el fallback 8-dir del pool nunca se usa.
+8. Aviso `frame = 2` al instanciar al jugador.
+9. Sin tests específicos de K1.5–K1.9.
+10. Título "Fase 15" obsoleto.
+
+**Tests de esta ejecución:** `tools/verify.ps1` **ALL PASS**; `phaseG` **11/0**;
+`main.tscn` headless **exit 0**.
+
+**Propuesta:** corregir primero D1 + D3 + D4 + D5 (presentación visible al
+arrancar), luego D2 (luz por planta) y D7 (NPC), cada uno con captura y test.
+
+---
+
 # Última actualización: K1.5-fix COMPLETADO — overlay de luz causaba pantalla negra
 
 ## K1.5-fix: la escena arrancaba en negro (LightRenderer)
