@@ -2,7 +2,10 @@
 
 ## Tarea actual
 
-**INFORME GLOBAL COMPLETADO** — Ver `reports/LATEST.md` para detalles y preguntas de validación.
+**K1.5-D7b — escala y movimiento de personajes** — humanoide a ~102 px con pies
+anclados y los tres NPC patrullando/animando. Pendiente validación visual en
+`reports/LATEST.md`; después, D6 y LOD de NPC. El informe global anterior queda
+en `reports/GLOBAL-2026-12-06.md`.
 
 ---
 
@@ -129,7 +132,9 @@
 
 1. **No borrar legacy K1.3d** hasta aprobación explícita V3 (puerta visual). Interruptor `KEY_7` queda.
 2. **Occlusion cutaway (K1.4-V3-R12) BLOQUEADO** — silueta x-ray funciona como workaround. No invertir más tiempo.
-3. **CharacterViewport pool** listo para NPCs; fallback 8-dir pre-renderizado funciona. LOD distancia por implementar.
+3. **CharacterViewport pool** listo para NPCs; humanoide a `SPRITE_SCALE=0.85`
+   (~102 px) con pies anclados y `walk` real en los tres NPC. El fallback 8-dir
+   pre-renderizado existe pero no se activa; LOD por distancia pendiente.
 4. **LightGrid usa textura planta 1 en shader** (bug conocido) — revisar en K2.1.
 5. **SaveManager** es skeleton; serialización completa necesita K5.
 6. **No hay deuda técnica grave** — arquitectura modular, tests ALL PASS, 0 warnings críticos.
@@ -138,10 +143,11 @@
 
 ## PRÓXIMA ACCIÓN REQUERIDA
 
-**Validación usuario V3** (ver `reports/LATEST.md`):
-- Responder 8 preguntas sí/no sobre K1.9 (recoger, puertas, ventanas, cortinas, comer, equipar, sprint bloqueado, HUD legacy F3)
-- Aprobar/denegar limpieza legacy K1.3d
-- Confirmar scope K2 (MVP vs completo)
-- Decidir estrategia arte (Blender propio / CC0 / contratar)
-
-Una vez validado V3 → iniciar K2.1 (CrimeManager + Economy) + arranque kit arte Blender en paralelo.
+**Validación visual K1.5-D7b** (ver `reports/LATEST.md`):
+- Responder 4 preguntas sí/no sobre forma, tamaño, movimiento y animación de los
+  personajes.
+- Si todo es sí: cerrar el lote y pasar a **D6 (menú contextual)** y al
+  **LOD/fallback 8-dir** de NPC.
+- La limpieza legacy K1.3d, el scope K2 y la estrategia de arte siguen pendientes
+  de las decisiones de alcance del informe global
+  (`reports/GLOBAL-2026-12-06.md`).

@@ -1,60 +1,59 @@
-# Última actualización: INFORME GLOBAL — K1.9 completado; pendiente validación V3
+# Última actualización: K1.5-D7b — escala y movimiento de personajes
+
+Fecha: 2026-12-07
+HEAD previo: `0d12901`
+Informe detallado: `reports/K1.5-D7b-escala-movimiento/REPORT.md`
 
 ---
 
-## INFORME GLOBAL: Estado del proyecto CTA: New Origins
+## Qué se corrigió
 
-**Resumen:** Sistema base completado (K1.3–K1.9), 129 archivos GDScript, ~14k líneas, tests ALL PASS. Arquitectura modular, sin deuda técnica grave. Listo para fase K2+ (simulación urbana).
+- **Personajes con volumen humano**: se mantiene el humanoide articulado
+  (cabeza, pelo, torso, brazos y piernas) y ahora el `Sprite2D` lo dibuja a
+  ~102 px de alto (antes ~120 px a escala 1.0), con los pies anclados al origen.
+  Ya no se ve como un cilindro gigante.
+- **Vecinos en movimiento**: María, Carlos y el policía patrullan por rutas
+  exteriores y reproducen `walk`. En 9 s avanzaron 221, 187 y 563 px
+  respectivamente y pasaron por 3 waypoints sin atascarse.
+- **Sonda reproducible**: `src/tests/visual/_npc_probe.tscn` imprime posiciones,
+  waypoint y animación cada 3 s; sirve para futuras regresiones.
 
-### Lo que YA funciona (validado en tests y ejecución real):
-- Isométrico 2:1 multi-planta (192px altura), EdgeGrid, RoomGrid, escaleras con blending visual
-- CharacterViewport pool (3D→2D, 128×256, 8-dir, idle/walk/run, LOD fallback sprites)
-- LightGrid BFS + DayNightCycle + PerceptionSystem (FOV cono + memoria PZ-style)
-- PostProcess (vignette, grain, lift/gamma/gain, bloom)
-- HUD completo (Moodle, Health, ContextMenu, ActionProgress, Theme unificado)
-- Inventario anidado, peso/huecos, crafting, necesidades, salud por partes, equipo, skills
-- Vehículos (jugador + IA), NPCs, shops, zonas restringidas, world items, props supervivencia
-- Chunk streaming, 100+ items JSON, save manager skeleton
+## Evidencia de esta ejecución
 
-### Bloqueado / Pendiente conocido:
-- **Occlusion cutaway estilo PZ (K1.4-V3-R12)**: No resuelto tras 3 intentos. Workaround: silueta x-ray (z=3999) funciona. No invertir más tiempo.
-- **Legacy K1.3d**: Interruptor `KEY_7` preservado. Borrar solo tras aprobación V3.
-- **LightGrid shader usa textura planta 1** (bug menor, revisar en K2).
+- `tools/verify.ps1`: **VERIFY: ALL PASS**.
+- `phaseK1_5_test_runner`: **31/0** (incluye 2 comprobaciones nuevas de escala y
+  anclaje de pies del sprite NPC).
+- `res://scenes/main/main.tscn` en headless (`--quit-after 600`): **exit 0**, sin
+  errores de script.
+- Sonda en ejecución real (no headless):
+  - Jugador: `scale=0.85`, `offset=(0,-59)`, textura 128×256; caja alfa 44×120
+    → **102,0 px** de alto.
+  - NPC: `scale=0.85`; caja alfa 68×118 → **100,3 px** de alto.
+  - Los tres NPC: `anim=walk`, `vp=ok`, waypoint 1→2→3 en 3/6/9 s.
+- Captura: `C:\Users\cerbe\AppData\Local\Temp\opencode\k15b_npc_scale.png`
+  (jugador azul, María granate, Carlos verde y policía azul oscuro en la calle).
 
----
+## Validación visual (responder sí/no)
 
-## VALIDACIÓN V3 REQUERIDA (responder sí/no)
+1. ¿Los personajes se ven como humanoides completos (cabeza, torso, brazos y
+   piernas) y no como un cilindro?
+2. ¿El tamaño es coherente con el mundo (≈1,5 baldosas de alto, sin gigantes)?
+3. ¿Se aprecia que María, Carlos y el policía caminan y cambian de posición?
+4. ¿La animación de brazos y piernas al caminar se ve natural a simple vista?
 
-### K1.9 — TimedAction en acciones reales:
-1. **Recoger items**: Al pulsar [E] sobre objeto en suelo, ¿aparece barra "Recogiendo..." y completa en ~1-3s según cantidad?
-2. **Abrir/cerrar puerta**: Al pulsar [E] en puerta, ¿aparece "Abriendo puerta" (0.8s) / "Cerrando puerta" (0.6s) y cambia estado visual?
-3. **Abrir/cerrar ventana**: Al pulsar [E] en ventana, ¿aparece "Abriendo ventana" (0.7s) / "Cerrando ventana" (0.5s)?
-4. **Cortinas**: Al pulsar [C] en ventana, ¿aparece "Abriendo/Cerrando cortinas" (0.4s)?
-5. **Comer/beber**: ¿Método `consume_item` existe en PlayerController y emite `item_consumed` al completar?
-6. **Equipar/desequipar**: ¿Métodos `equip_item` / `unequip_item` existen y usan `EquipmentComponent`?
-7. **Sprint bloqueado**: Con fatiga > 90 (moodle rojo), ¿pulsar Shift **no** entra en sprint y se queda caminando?
-8. **HUD legacy**: Al pulsar F3, ¿solo entonces aparece texto debug arriba-izquierda?
+## Cómo validar
 
-### Decisiones de alcance:
-9. **Limpieza legacy K1.3d**: ¿Aprobar borrado de `walls_layer`, colliders legacy, `KEY_7` toggle, arrays legacy en test_world tras V3? (sí/no)
-10. **Scope K2**: ¿MVP (3 misiones, 2 facciones, policía básica, save/load) o completo (economía dinámica, rutinas NPC completas, tráfico, quests ramificados)? (MVP/completo)
-11. **Estrategia arte**: ¿Kit Blender propio (tú modelas), assets CC0/kitbash adaptados, o contratar artista? (propio/CC0/contratar)
+1. Ejecutar `godot --path src res://scenes/main/main.tscn` (o F5 en el editor).
+2. El jugador aparece en la calle junto a la plaza; esperar 10–15 s sin tocar
+   nada para ver pasar a los tres NPC.
+3. Acercarse con WASD y observar tamaño, ropa y animación.
+4. Responder las 4 preguntas anteriores.
 
----
+## Pendiente / no verificado
 
-## INSTRUCCIONES PARA VALIDAR
-
-1. Ejecutar: `godot --path src main.tscn` (o F5 en editor)
-2. Probar items cerca del spawn (agua, pan, martillo, judías, pilas)
-3. Probar puertas (casa sur, bar este) y ventanas (casa sur, bar sur, casa planta 1)
-4. Subir fatiga > 90 (esperar o editar `NeedsComponent`) y probar Shift
-5. Pulsar F3 para ver/ocultar HUD legacy
-6. Responder 11 preguntas arriba con sí/no
-
----
-
-## PRÓXIMA TAREA TRAS V3
-
-**K2.1: CrimeManager + Economy** (delitos, testigos, dinero, precios dinámicos) + **Kit arte Blender en paralelo** (tiles, muros, tejados, personaje base, props esenciales).
-
-Ver `docs/overhaul/STATE.md` para tabla módulos completa, plan limpieza legacy, placeholder vs final art, y propuesta kit Blender detallada.
+- **D6** (menú contextual sin disparador) sigue abierto.
+- El **fallback 8-dir/LOD** de NPC existe pero no se activa: los NPC usan el
+  viewport 3D en vivo. Falta probarlo con muchos NPC.
+- No se ha probado input real de teclado/ratón en esta ejecución (solo capturas,
+  sonda y llamadas directas).
+- El informe global anterior queda en `reports/GLOBAL-2026-12-06.md`.

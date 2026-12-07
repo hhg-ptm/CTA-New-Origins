@@ -115,6 +115,7 @@ func _ensure_viewport() -> void:
 	_char_viewport.set_appearance(Color("#3f6382"), Color("#2e3540"), Color("#3b2d23"))
 	_sprite.texture = _char_viewport.get_texture()
 	_sprite.offset = CharacterViewport.FEET_SPRITE_OFFSET
+	_sprite.scale = Vector2.ONE * CharacterViewport.SPRITE_SCALE
 	_sprite.centered = true
 
 

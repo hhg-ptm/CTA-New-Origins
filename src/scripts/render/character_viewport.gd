@@ -13,6 +13,9 @@ extends SubViewport
 
 const TARGET_HEIGHT_M: float = 0.88
 const FEET_SPRITE_OFFSET: Vector2 = Vector2(0.0, -59.0)
+## El cuerpo se renderiza a ~120 px de alto dentro de la textura; este factor
+## lo deja en ~102 px de mundo (1,5 baldosas), coherente con puertas y props.
+const SPRITE_SCALE: float = 0.85
 
 var _camera: Camera3D
 var _character_root: Node3D

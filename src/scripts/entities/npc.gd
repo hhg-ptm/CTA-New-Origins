@@ -54,6 +54,7 @@ func _setup_visual() -> void:
 	_sprite = Sprite2D.new()
 	_sprite.name = "CharacterSprite"
 	_sprite.offset = CharacterViewport.FEET_SPRITE_OFFSET
+	_sprite.scale = Vector2.ONE * CharacterViewport.SPRITE_SCALE
 	_sprite.centered = true
 	add_child(_sprite)
 	# En headless (tests) no hace falta renderizar el modelo 3D.

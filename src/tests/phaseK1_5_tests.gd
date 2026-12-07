@@ -103,6 +103,11 @@ func _test_npc_visual_node() -> void:
 	add_child(npc)
 	await get_tree().process_frame
 	_check(npc.get_node_or_null("CharacterSprite") != null, "NPC tiene CharacterSprite")
+	var sprite: Sprite2D = npc.get_node("CharacterSprite") as Sprite2D
+	_check(sprite.scale.is_equal_approx(Vector2.ONE * CharacterViewport.SPRITE_SCALE),
+		"NPC dibuja el sprite a escala de mundo (%.2f)" % sprite.scale.x)
+	_check(sprite.offset.is_equal_approx(CharacterViewport.FEET_SPRITE_OFFSET),
+		"NPC ancla el sprite en los pies")
 	var dir: int = npc.get_visual_direction()
 	_check(dir >= 0 and dir <= 7, "NPC expone dirección visual 0-7")
 	npc.queue_free()
