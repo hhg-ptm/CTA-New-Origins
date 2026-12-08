@@ -4,13 +4,13 @@
 
 **K1.5-D10 — LOD/fallback 8-dir de NPC** — los NPC cercanos usan el viewport
 3D en vivo; al alejarse más de 680 px cambian a sprites 8-dir pre-renderizados
-(una vez por NPC) y devuelven el viewport al pool; al acercarse por debajo de
-560 px lo recuperan (histéresis). Corregido de paso el guarda headless del
-proyecto (`OS.has_feature("headless")` era falso en 4.7.2 con `--headless`).
-Jugador y Carlos sin accesorios; María bolso+correa; policía gorra+visera+placa.
-Pendiente validación visual en `reports/LATEST.md`; después queda el diseño
-definitivo de personajes, aplazado por el usuario. El informe global anterior
-queda en `reports/GLOBAL-2026-12-06.md`.
+(4 fotogramas por dirección en walk/run, con la zancada real) y devuelven el
+viewport al pool; al acercarse por debajo de 560 px lo recuperan (histéresis).
+Corregido de paso el guarda headless del proyecto (`OS.has_feature("headless")`
+era falso en 4.7.2 con `--headless`). Jugador y Carlos sin accesorios; María
+bolso+correa; policía gorra+visera+placa. Pendiente validación visual en
+`reports/LATEST.md`; después queda el diseño definitivo de personajes, aplazado
+por el usuario. El informe global anterior queda en `reports/GLOBAL-2026-12-06.md`.
 
 ---
 

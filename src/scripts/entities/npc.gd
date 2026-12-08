@@ -37,7 +37,9 @@ var _viewport_pool: Node = null
 var _sprite: Sprite2D = null
 var _last_dir: int = 2
 
-var _fallback_textures: Dictionary = {} # state -> direction -> Texture2D
+var _fallback_textures: Dictionary = {} # state -> direction -> Array[Texture2D]
+var _fallback_frame_durations: Dictionary = {} # state -> segundos por fotograma
+var _fallback_anim_time: float = 0.0
 var _fallback_ready: bool = false
 var _fallback_building: bool = false
 var _using_fallback: bool = false
@@ -218,12 +220,18 @@ func _build_fallbacks() -> void:
 		return
 	for state: String in ["idle", "walk", "run"]:
 		var per_dir: Dictionary = {}
+		var count: int = vp.get_fallback_frame_count(state)
 		for dir: int in range(8):
-			var tex: Texture2D = vp.get_fallback_sprite(state, dir)
-			if tex != null:
-				per_dir[dir] = tex
+			var frames: Array[Texture2D] = []
+			for frame_i: int in range(count):
+				var tex: Texture2D = vp.get_fallback_sprite(state, dir, frame_i)
+				if tex != null:
+					frames.append(tex)
+			if not frames.is_empty():
+				per_dir[dir] = frames
 		if not per_dir.is_empty():
 			_fallback_textures[state] = per_dir
+			_fallback_frame_durations[state] = vp.get_fallback_frame_duration(state)
 	_fallback_ready = not _fallback_textures.is_empty()
 	vp.clear_fallback_sprites()
 
@@ -232,6 +240,7 @@ func _switch_to_fallback() -> void:
 	if not _fallback_ready:
 		return
 	_using_fallback = true
+	_fallback_anim_time = 0.0
 	if _viewport_pool != null:
 		if _char_viewport != null:
 			_viewport_pool.call("release", get_instance_id())
@@ -258,11 +267,20 @@ func _fallback_texture(moving: bool) -> Texture2D:
 	var state: String = "walk" if moving else "idle"
 	var per_dir: Dictionary = _fallback_textures.get(state, {})
 	if per_dir.is_empty():
+		state = "idle"
 		per_dir = _fallback_textures.get("idle", {})
-	var tex: Texture2D = per_dir.get(_last_dir, null)
-	if tex == null:
-		tex = per_dir.get(2, null)
-	return tex
+	var frames: Array = per_dir.get(_last_dir, [])
+	if frames.is_empty():
+		frames = per_dir.get(2, [])
+	if frames.is_empty():
+		return null
+	if not moving or frames.size() <= 1:
+		return frames[0]
+	# Ciclo de zancada a la misma velocidad que la animación 3D original.
+	_fallback_anim_time += get_physics_process_delta_time()
+	var duration: float = maxf(float(_fallback_frame_durations.get(state, 0.16)), 0.02)
+	var idx: int = int(_fallback_anim_time / duration) % frames.size()
+	return frames[idx]
 
 
 func _player_distance() -> float:

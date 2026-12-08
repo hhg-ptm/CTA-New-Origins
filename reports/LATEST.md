@@ -12,6 +12,9 @@ Informe detallado: `reports/K1.5-D10-lod-npc/REPORT.md`
   de 680 px cambian a **sprites 8-dir pre-renderizados** y **devuelven el viewport al pool**.
   Al acercarse por debajo de 560 px recuperan el viewport y la animación (histéresis para
   evitar parpadeo).
+- **Zancada en el fallback (D10b)**: el fallback guardaba una sola pose; ahora `walk`/`run`
+  tienen **4 fotogramas por dirección** muestreados del ciclo real y se reproducen a la misma
+  velocidad. Los NPC lejanos ya no se deslizan con una pierna fija.
 - La pre-renderización ocurre una sola vez por NPC y de forma perezosa cuando ya está lejos,
   así no cuesta nada al arrancar ni gira al personaje delante del jugador.
 - **Bug de base corregido**: `OS.has_feature("headless")` devuelve `false` en Godot 4.7.2 con
@@ -25,16 +28,15 @@ Informe detallado: `reports/K1.5-D10-lod-npc/REPORT.md`
 - Sonda de LOD sobre la escena principal (`_npc_lod_probe.tscn`):
   - Inicio: `pool in_use=4` (jugador + 3 NPC).
   - Lejos: los 3 NPC con `fallback=true`, `live=false`, `tex=ImageTexture`, `pool in_use=1, available=3`.
+  - Zancada: `walk_frames=4`, `npcs_animados=3/3`, `texturas=[4, 4, 4]` (la textura cambia al caminar).
   - Cerca de María: `fallback=false`, `live=true`, `tex=ViewportTexture`, `pool in_use=4`.
 - Captura: `C:\Users\cerbe\AppData\Local\Temp\opencode\k15_lod_npc_near.png`.
 
 ## Validación visual (responder sí/no)
 
-1. ¿Al alejarte de un NPC hasta que quede fuera de la vista y volver, reaparece caminando con
-   su apariencia, sin textura congelada ni desaparición?
+1. ¿Al alejarte de un NPC hasta que quede fuera de la vista y volver, reaparece caminando **dando pasos** (piernas alternando), sin deslizarse con una pierna fija?
 2. ¿Al acercarte recupera la animación 3D (caminar/girar) sin un salto visible de tamaño o pose?
-3. ¿De lejos se distinguen las 8 direcciones sin que el personaje cambie de tamaño ni se
-   superponga con el escenario?
+3. ¿De lejos se distinguen las 8 direcciones sin que el personaje cambie de tamaño ni se superponga con el escenario?
 4. ¿La entrada/salida del radio de LOD no provoca tirones perceptibles?
 5. ¿Las variantes se conservan de cerca y de lejos (María con bolso, policía con gorra y placa)?
 
@@ -50,8 +52,8 @@ Informe detallado: `reports/K1.5-D10-lod-npc/REPORT.md`
 - **Diseño definitivo de personajes**: aplazado expresamente por el usuario.
 - **Input físico real de teclado/ratón**: las sondas usan teleport/eventos sintéticos; el ratón
   real queda **no verificado**.
-- El ocultado breve del sprite durante la primera pre-renderización no se ha medido en todas
-  las resoluciones/zooms (no verificado).
+- El ocultado del sprite durante la primera pre-renderización (~1,2 s, 72 fotogramas) no se ha
+  medido en todas las resoluciones/zooms (no verificado).
 
 ---
 

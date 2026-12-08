@@ -23,6 +23,9 @@ const FEET_SPRITE_OFFSET: Vector2 = Vector2(0.0, -59.0)
 ## El cuerpo se renderiza a ~120 px de alto dentro de la textura; este factor
 ## lo deja en ~102 px de mundo (1,5 baldosas), coherente con puertas y props.
 const SPRITE_SCALE: float = 0.85
+## Fotogramas por estado en el fallback 8-dir. `walk`/`run` necesitan varios
+## para que la zancada no se vea como un deslizamiento con una pierna fija.
+const FALLBACK_FRAME_COUNTS: Dictionary = {"idle": 1, "walk": 4, "run": 4}
 
 ## Nodos del modelo Blender (char_base.glb) que se animan o se muestran/ocultan.
 var _camera: Camera3D
@@ -419,25 +422,63 @@ func pre_render_fallbacks() -> void:
 	var states: Array[String] = ["idle", "walk", "run"]
 	_fallback_sprites.clear()
 	for state: String in states:
-		_fallback_sprites[state] = {}
-		_animation_player.play(state)
+		var count: int = int(FALLBACK_FRAME_COUNTS.get(state, 1))
+		var length: float = 0.0
+		var anim: Animation = null
+		if _animation_player != null:
+			anim = _animation_player.get_animation(state)
+		if anim != null:
+			length = anim.length
+		var per_dir: Dictionary = {}
 		for dir: int in range(8):
-			set_direction(dir)
-			render_target_update_mode = SubViewport.UPDATE_ALWAYS
-			await get_tree().process_frame
-			var img: Image = get_texture().get_image()
-			if img != null:
-				var tex: ImageTexture = ImageTexture.create_from_image(img)
-				_fallback_sprites[state][dir] = tex
-	_animation_player.play("idle")
+			per_dir[dir] = []
+		for frame_i: int in range(count):
+			var t: float = (float(frame_i) / float(count)) * length
+			for dir: int in range(8):
+				if _animation_player != null:
+					_animation_player.play(state)
+					_animation_player.seek(t, true)
+				set_direction(dir)
+				render_target_update_mode = SubViewport.UPDATE_ALWAYS
+				await get_tree().process_frame
+				var img: Image = get_texture().get_image()
+				if img != null:
+					var tex: ImageTexture = ImageTexture.create_from_image(img)
+					var frames: Array = per_dir[dir]
+					frames.append(tex)
+		_fallback_sprites[state] = per_dir
+	if _animation_player != null:
+		_animation_player.play("idle")
 	set_direction(2)
 
 
-func get_fallback_sprite(state: String, dir: int) -> Texture2D:
+func get_fallback_sprite(state: String, dir: int, frame: int = 0) -> Texture2D:
 	if not _fallback_sprites.has(state):
 		return null
 	dir = wrapi(dir, 0, 8)
-	return _fallback_sprites[state].get(dir, null)
+	var frames: Array = _fallback_sprites[state].get(dir, [])
+	if frames.is_empty():
+		return null
+	return frames[wrapi(frame, 0, frames.size())]
+
+
+func get_fallback_frame_count(state: String) -> int:
+	if not _fallback_sprites.has(state):
+		return 0
+	var frames: Array = _fallback_sprites[state].get(0, [])
+	return frames.size()
+
+
+## Segundos entre fotogramas del fallback, para reproducirlo a la misma
+## velocidad que la animación 3D original.
+func get_fallback_frame_duration(state: String) -> float:
+	var count: int = get_fallback_frame_count(state)
+	if count <= 1 or _animation_player == null:
+		return 0.2
+	var anim: Animation = _animation_player.get_animation(state)
+	if anim == null:
+		return 0.2
+	return anim.length / float(count)
 
 
 ## Libera las texturas pre-renderizadas cuando el NPC ya guardó su copia; el

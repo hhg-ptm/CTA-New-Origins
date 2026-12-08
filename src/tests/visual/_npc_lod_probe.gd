@@ -64,6 +64,33 @@ func _ready() -> void:
 		far_ok, npcs.size(), str(all_ready), waited, str(pool.call("get_pool_stats")),
 	])
 
+	# Comprueba que el fallback de caminar tiene varios fotogramas y que la
+	# textura cambia mientras los NPC se desplazan (no es una pose fija).
+	var walk_frames: int = -1
+	var seen_by_npc: Dictionary = {}
+	if not npcs.is_empty():
+		var first: NPC = npcs[0] as NPC
+		var textures: Dictionary = first.get("_fallback_textures")
+		var walk_dirs: Dictionary = textures.get("walk", {})
+		var frames_dir0: Array = walk_dirs.get(0, [])
+		walk_frames = frames_dir0.size()
+		for node: Node in npcs:
+			seen_by_npc[node.get_instance_id()] = {}
+		for _i in range(120):
+			await get_tree().physics_frame
+			for node: Node in npcs:
+				if node is NPC:
+					var sprite: Sprite2D = (node as NPC).get("_sprite") as Sprite2D
+					if sprite != null and sprite.texture != null:
+						seen_by_npc[node.get_instance_id()][sprite.texture.get_instance_id()] = true
+	var animated: int = 0
+	for key: int in seen_by_npc.keys():
+		if seen_by_npc[key].size() > 1:
+			animated += 1
+	print("[NpcLodProbe] walk_frames=%d npcs_animados=%d/%d texturas=%s" % [
+		walk_frames, animated, npcs.size(), str(seen_by_npc.values().map(func(d: Dictionary) -> int: return d.size())),
+	])
+
 	# Acerca al jugador a un NPC: debe recuperar el viewport 3D.
 	if not npcs.is_empty():
 		var npc: NPC = npcs[0] as NPC

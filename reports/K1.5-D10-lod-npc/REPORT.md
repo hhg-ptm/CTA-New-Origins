@@ -44,6 +44,23 @@ Pendiente abordado: **LOD/fallback 8-dir de NPC** (el fallback existía pero nun
   - Jugador junto a María: `fallback=false live=true tex=ViewportTexture`, `pool={"available":0,"in_use":4}`.
 - Captura con los NPC de vuelta en vivo: `C:\Users\cerbe\AppData\Local\Temp\opencode\k15_lod_npc_near.png`.
 
+## Segundo pase (D10b): zancada en el fallback
+
+### Diagnóstico
+- El fallback guardaba **una sola pose** por estado y dirección. En `walk` era el instante en que se capturó, con una pierna adelantada: el NPC se desplazaba con esa pose fija, es decir, deslizándose.
+- `pre_render_fallbacks` tampoco fijaba el tiempo de la animación, así que la pose dependía del frame en que cayera la captura.
+
+### Cambios
+- `character_viewport.gd`: el fallback pasa a guardar **varios fotogramas** por estado (`idle=1`, `walk=4`, `run=4`) y dirección. La captura fija el tiempo con `AnimationPlayer.seek(t, true)` para muestrear la zancada en 0 %, 25 %, 50 % y 75 % del ciclo.
+- `get_fallback_frame_count()` / `get_fallback_frame_duration()` exponen el número de fotogramas y los segundos entre ellos (derivados de la longitud real de la animación).
+- `npc.gd`: guarda las listas de texturas y reproduce el ciclo de `walk`/`run` con `get_physics_process_delta_time()`; `idle` sigue siendo una pose fija.
+
+### Evidencia (D10b)
+- `phaseK1_5_test_runner`: **44 passed, 0 failed**.
+- `tools/verify.ps1`: **VERIFY: ALL PASS**.
+- `_npc_lod_probe.tscn`: `walk_frames=4`, `npcs_animados=3/3`, `texturas=[4, 4, 4]` mientras los tres NPC están lejos (la textura cambia, ya no hay pose fija); listo en 73 frames; pool `in_use=1, available=3`.
+- Coste: 72 texturas de 128×256 por NPC (~9 MB); asumible con 3 NPC, a vigilar al escalar a muchos viandantes.
+
 ## Cómo validar a mano
 
 1. `godot --path src res://scenes/main/main.tscn` (o F5).
@@ -55,4 +72,5 @@ Pendiente abordado: **LOD/fallback 8-dir de NPC** (el fallback existía pero nun
 
 - **Diseño definitivo de personajes**: aplazado por el usuario.
 - **Input físico real de teclado/ratón**: las sondas usan eventos/teleport sintéticos (no verificado).
-- La pre-renderización oculta el sprite del NPC durante ~0,4 s la primera vez que queda lejos; al estar fuera del radio de 680 px no debería verse, pero no se ha medido en todas las resoluciones/zooms (no verificado).
+- La pre-renderización oculta el sprite del NPC durante ~1,2 s la primera vez que queda lejos (72 fotogramas); al estar fuera del radio de 680 px no debería verse, pero no se ha medido en todas las resoluciones/zooms (no verificado).
+- Memoria del fallback: 72 texturas de 128×256 por NPC (~9 MB). Si se escalan los viandantes, conviene compartir caché por apariencia o reducir resolución.
