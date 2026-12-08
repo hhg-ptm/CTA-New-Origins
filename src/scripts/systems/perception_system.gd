@@ -107,7 +107,7 @@ func setup(player: PlayerController, floor_manager: FloorManager) -> void:
 
 
 func _build_overlay() -> void:
-	if OS.has_feature("headless"):
+	if DisplayServer.get_name() == "headless":
 		return
 	if _overlay != null:
 		return

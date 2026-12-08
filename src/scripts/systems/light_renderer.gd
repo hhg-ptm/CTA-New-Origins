@@ -26,7 +26,7 @@ var _ready_for_updates: bool = false
 
 func _ready() -> void:
 	# En headless, no crear overlay para evitar problemas.
-	if OS.has_feature("headless"):
+	if DisplayServer.get_name() == "headless":
 		return
 	# Debe dibujarse sobre el mundo pero bajo la UI y la percepción
 	z_index = 3900

@@ -81,7 +81,7 @@ func _ready() -> void:
 	# K1.6: CharacterViewport pool para jugador y NPCs.
 	# Debe existir ANTES de instanciar al jugador para que su sprite use el pool.
 	# En headless, no crear pool para evitar timeouts en tests.
-	if not OS.has_feature("headless"):
+	if DisplayServer.get_name() != "headless":
 		_viewport_pool = VIEWPORT_POOL_SCRIPT.new()
 		_viewport_pool.name = "ViewportPool"
 		add_child(_viewport_pool)
@@ -106,12 +106,12 @@ func _ready() -> void:
 
 	# K1.5: LightRenderer para iluminación global desde LightGrid
 	# En headless, desactivar para evitar timeouts en tests.
-	if not OS.has_feature("headless") and _light_renderer != null and _light_renderer.has_method("setup"):
+	if DisplayServer.get_name() != "headless" and _light_renderer != null and _light_renderer.has_method("setup"):
 		_light_renderer.call("setup", _floor_manager)
 
 	# K1.7: PostProcess (viñeta, grano, color grading, bloom)
 	# En headless, no crear para evitar problemas.
-	if not OS.has_feature("headless"):
+	if DisplayServer.get_name() != "headless":
 		var post_process: Node = POST_PROCESS_SCRIPT.new()
 		post_process.name = "PostProcess"
 		add_child(post_process)

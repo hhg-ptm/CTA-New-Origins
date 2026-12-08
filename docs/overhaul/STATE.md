@@ -2,14 +2,15 @@
 
 ## Tarea actual
 
-**K1.5-D9 — menú contextual (D6) conectado** — el clic derecho abre un menú
-sobre el objeto o NPC bajo el cursor, dentro del alcance de interacción. Las
-ventanas ofrecen abrir/cerrar y cortinas; los NPC, hablar. Elegir una acción
-ejecuta la misma lógica que [E]/[C] (incluidas las acciones temporizadas del
-HUD). El jugador y Carlos no llevan accesorios; María bolso+correa; el policía
-gorra+visera+placa. Pendiente validación visual en `reports/LATEST.md`; después,
-el LOD/fallback 8-dir de NPC. El informe global anterior queda en
-`reports/GLOBAL-2026-12-06.md`.
+**K1.5-D10 — LOD/fallback 8-dir de NPC** — los NPC cercanos usan el viewport
+3D en vivo; al alejarse más de 680 px cambian a sprites 8-dir pre-renderizados
+(una vez por NPC) y devuelven el viewport al pool; al acercarse por debajo de
+560 px lo recuperan (histéresis). Corregido de paso el guarda headless del
+proyecto (`OS.has_feature("headless")` era falso en 4.7.2 con `--headless`).
+Jugador y Carlos sin accesorios; María bolso+correa; policía gorra+visera+placa.
+Pendiente validación visual en `reports/LATEST.md`; después queda el diseño
+definitivo de personajes, aplazado por el usuario. El informe global anterior
+queda en `reports/GLOBAL-2026-12-06.md`.
 
 ---
 
@@ -38,7 +39,7 @@ el LOD/fallback 8-dir de NPC. El informe global anterior queda en
 | **PostProcess** | ✅ | `post_process.gd`, `post_process.gdshader` | ~240 | K1.7 | — |
 | **HUD + UI** | ✅ | `hud.gd`, `hud_theme.gd`, `moodle_panel.gd`, `health_panel.gd`, `context_menu.gd`, `action_progress.gd` | ~600 | K1.8, K1.9, K1.5 40/0 | PlayerController |
 | **PlayerController** | ✅ | `player.gd` | ~560 | T0 17/0, K1.9 | Todos arriba |
-| **NPCs + Vehículos** | ✅ | `npc.gd`, `police_npc.gd`, `vehicle.gd`, `ai_vehicle.gd`, `traffic_light.gd` | ~550 | K1.5 | CharacterViewportPool |
+| **NPCs + Vehículos** | ✅ | `npc.gd`, `police_npc.gd`, `vehicle.gd`, `ai_vehicle.gd`, `traffic_light.gd` | ~700 | K1.5 44/0, LOD 8-dir | CharacterViewportPool |
 | **Inventario/Items/Crafting** | ✅ | `inventory.gd`, `item_stack.gd`, `item_data.gd`, `item_database.gd`, `recipe_data.gd`, `recipe_database.gd`, `crafting_system.gd`, `loot_table.gd` | ~1000 | Phase8-9 | — |
 | **Needs/Health/Equipment/Skills** | ✅ | `needs.gd`, `body_health.gd`, `equipment_component.gd`, `skills_component.gd`, `*_component.gd` | ~800 | Phase8-9 | Inventory |
 | **Mundo/Props** | ✅ | `world_item.gd`, `door.gd`, `window.gd`, `interactable.gd`, `street_lamp.gd`, `shop.gd`, `garden_plot.gd`, `fishing_spot.gd`, `foraging_spot.gd`, `heat_source.gd`, `furniture_prop.gd`, `restricted_zone.gd` | ~800 | — | EdgeGrid, Inventory |
@@ -136,9 +137,9 @@ el LOD/fallback 8-dir de NPC. El informe global anterior queda en
 
 1. **No borrar legacy K1.3d** hasta aprobación explícita V3 (puerta visual). Interruptor `KEY_7` queda.
 2. **Occlusion cutaway (K1.4-V3-R12) BLOQUEADO** — silueta x-ray funciona como workaround. No invertir más tiempo.
-3. **CharacterViewport pool** listo para NPCs; humanoide a `SPRITE_SCALE=0.85`
-   (~102 px) con pies anclados y `walk` real en los tres NPC. El fallback 8-dir
-   pre-renderizado existe pero no se activa; LOD por distancia pendiente.
+3. **CharacterViewport pool** con LOD real: NPC lejos (>680 px) usan sprites
+   8-dir pre-renderizados y devuelven el viewport; cerca (<560 px) vuelven al
+   render 3D en vivo. `SPRITE_SCALE=0.85` (~102 px) con pies anclados.
 4. **LightGrid usa textura planta 1 en shader** (bug conocido) — revisar en K2.1.
 5. **SaveManager** es skeleton; serialización completa necesita K5.
 6. **No hay deuda técnica grave** — arquitectura modular, tests ALL PASS, 0 warnings críticos.
@@ -147,11 +148,9 @@ el LOD/fallback 8-dir de NPC. El informe global anterior queda en
 
 ## PRÓXIMA ACCIÓN REQUERIDA
 
-**Validación visual K1.5-D9** (ver `reports/LATEST.md`):
-- Responder 5 preguntas sí/no sobre el menú contextual (clic derecho, acciones
-  de ventana y NPC, ejecución y alcance).
-- Si todo es sí: pasar al **LOD/fallback 8-dir** de NPC y al diseño definitivo
-  de personajes (aplazado por el usuario).
-- La limpieza legacy K1.3d, el scope K2 y la estrategia de arte siguen pendientes
-  de las decisiones de alcance del informe global
-  (`reports/GLOBAL-2026-12-06.md`).
+**Validación visual K1.5-D10** (ver `reports/LATEST.md`):
+- Responder 5 preguntas sí/no sobre el LOD: ida/vuelta de los NPC, animación
+  recuperada, 8 direcciones, ausencia de tirones y conservación de variantes.
+- Si todo es sí: queda pendiente el **diseño definitivo de personajes**, que el
+  usuario aplazó; después, la limpieza legacy K1.3d, el scope K2 y la estrategia
+  de arte según el informe global (`reports/GLOBAL-2026-12-06.md`).

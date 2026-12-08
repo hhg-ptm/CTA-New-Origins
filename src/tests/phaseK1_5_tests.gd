@@ -15,6 +15,7 @@ func _ready() -> void:
 	_test_light_renderer_active_floor()
 	_test_player_sprite_frame()
 	await _test_context_menu()
+	_test_npc_lod_thresholds()
 
 	print("[TESTS K1.5] %d passed, %d failed" % [_passes, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -266,3 +267,17 @@ func _test_context_menu() -> void:
 	player.queue_free()
 	mock.queue_free()
 	target.queue_free()
+
+
+## LOD 8-dir: los umbrales deben tener histéresis para no parpadear.
+func _test_npc_lod_thresholds() -> void:
+	var npc: NPC = NPC.new()
+	add_child(npc)
+	var near: float = npc.lod_live_distance - 40.0
+	var far: float = npc.lod_fallback_distance + 40.0
+	var band: float = (npc.lod_live_distance + npc.lod_fallback_distance) * 0.5
+	_check(not npc.should_use_fallback(near, false), "NPC cerca usa el viewport 3D")
+	_check(npc.should_use_fallback(far, false), "NPC lejos usa el fallback 8-dir")
+	_check(npc.should_use_fallback(band, true), "dentro de la histéresis se mantiene el fallback")
+	_check(not npc.should_use_fallback(near - 20.0, true), "al acercarse vuelve al viewport 3D")
+	npc.queue_free()

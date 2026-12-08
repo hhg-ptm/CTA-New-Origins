@@ -89,7 +89,7 @@ func _ready() -> void:
 	# Adquirir CharacterViewport del pool (se hace en TestWorld tras crear el pool).
 	# Si no hay pool, crear uno local.
 	# En modo headless (tests), no adquirir viewport para evitar timeouts en reload.
-	if not OS.has_feature("headless"):
+	if DisplayServer.get_name() != "headless":
 		_ensure_viewport()
 	else:
 		# En headless, el sprite usa su textura original (fallback 8-dir).
@@ -124,7 +124,7 @@ func _enter_tree() -> void:
 	# CharacterViewport y, como `_ready()` no se vuelve a ejecutar, el sprite se
 	# quedaba con la última textura y la animación congelada. Al reentrar hay
 	# que volver a pedir un viewport al pool.
-	if not OS.has_feature("headless") and _char_viewport == null:
+	if DisplayServer.get_name() != "headless" and _char_viewport == null:
 		call_deferred("_ensure_viewport")
 
 

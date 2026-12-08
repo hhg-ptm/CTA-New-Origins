@@ -1,63 +1,59 @@
-# Última actualización: K1.5-D9 — menú contextual (D6) conectado
+# Última actualización: K1.5-D10 — LOD/fallback 8-dir de NPC
 
 Fecha: 2026-12-08
-HEAD previo: `c821788` (K1.5-D8b)
-Informe detallado: `reports/K1.5-D9-context-menu/REPORT.md`
+HEAD previo: `a8f0467` (K1.5-D9)
+Informe detallado: `reports/K1.5-D10-lod-npc/REPORT.md`
 
 ---
 
 ## Qué se corrigió en esta ejecución
 
-- **D6 · menú contextual sin disparador**: ahora el **clic derecho** abre un menú sobre
-  el objeto o NPC bajo el cursor, siempre dentro del alcance de interacción.
-- **Ventanas**: dos acciones, abrir/cerrar ventana y abrir/cerrar cortinas. Elegir una
-  ejecuta la misma lógica que `[E]`/`[C]`, con barra de progreso cuando corresponde.
-- **NPC**: «Hablar con <nombre>» reutiliza su interacción y muestra el saludo.
-- **Sin objetivos lejanos**: clic derecho en el vacío o sobre algo fuera de alcance
-  (≤ 64 px interactables, ≤ 96 px NPC) no abre nada.
-- Corregida la firma de `HUD._on_context_action_selected`: antes llamaba
-  `interact(player, action)`, que la clase base no acepta; ahora usa
-  `perform_context_action`.
+- **LOD real por distancia**: los NPC cercanos usan su viewport 3D en vivo; al alejarse más
+  de 680 px cambian a **sprites 8-dir pre-renderizados** y **devuelven el viewport al pool**.
+  Al acercarse por debajo de 560 px recuperan el viewport y la animación (histéresis para
+  evitar parpadeo).
+- La pre-renderización ocurre una sola vez por NPC y de forma perezosa cuando ya está lejos,
+  así no cuesta nada al arrancar ni gira al personaje delante del jugador.
+- **Bug de base corregido**: `OS.has_feature("headless")` devuelve `false` en Godot 4.7.2 con
+  `--headless`; se sustituyó por `DisplayServer.get_name() == "headless"` en 11 puntos. Los
+  tests ya no crean SubViewports/overlays inútiles y desaparece el error de textura dummy.
 
 ## Evidencia de esta ejecución
 
-- `phaseK1_5_test_runner`: **40 passed, 0 failed**.
+- `phaseK1_5_test_runner`: **44 passed, 0 failed**.
 - `tools/verify.ps1`: **VERIFY: ALL PASS**.
-- Sonda de integración sobre la escena principal (`_context_menu_probe.tscn`):
-  - Ventana: `menu_visible=true items=2 texts=["Abrir ventana", "Cerrar cortinas"]`;
-    tras elegir cortinas, `curtains false→true`.
-  - NPC: `menu_visible=true texts=["Hablar con María"]`.
-- Captura: `C:\Users\cerbe\AppData\Local\Temp\opencode\k15_D6_context_menu.png`.
+- Sonda de LOD sobre la escena principal (`_npc_lod_probe.tscn`):
+  - Inicio: `pool in_use=4` (jugador + 3 NPC).
+  - Lejos: los 3 NPC con `fallback=true`, `live=false`, `tex=ImageTexture`, `pool in_use=1, available=3`.
+  - Cerca de María: `fallback=false`, `live=true`, `tex=ViewportTexture`, `pool in_use=4`.
+- Captura: `C:\Users\cerbe\AppData\Local\Temp\opencode\k15_lod_npc_near.png`.
 
 ## Validación visual (responder sí/no)
 
-1. ¿Al hacer **clic derecho** sobre una ventana cercana aparece un menú con «Abrir/Cerrar
-   ventana» y «Abrir/Cerrar cortinas»?
-2. ¿Al hacer clic derecho sobre un NPC cercano aparece «Hablar con <nombre>» y al elegirlo
-   se muestra su saludo?
-3. ¿Elegir una acción del menú ejecuta lo mismo que `[E]`/`[C]`, con la barra de progreso
-   cuando corresponde, y el menú se cierra?
-4. ¿El clic derecho en el vacío o sobre un objeto fuera de alcance **no** abre ningún menú?
-5. ¿El menú aparece junto al objeto/cursor sin bloquear el movimiento ni el resto del HUD?
+1. ¿Al alejarte de un NPC hasta que quede fuera de la vista y volver, reaparece caminando con
+   su apariencia, sin textura congelada ni desaparición?
+2. ¿Al acercarte recupera la animación 3D (caminar/girar) sin un salto visible de tamaño o pose?
+3. ¿De lejos se distinguen las 8 direcciones sin que el personaje cambie de tamaño ni se
+   superponga con el escenario?
+4. ¿La entrada/salida del radio de LOD no provoca tirones perceptibles?
+5. ¿Las variantes se conservan de cerca y de lejos (María con bolso, policía con gorra y placa)?
 
 ## Cómo validar
 
 1. Ejecutar `godot --path src res://scenes/main/main.tscn` (o F5).
-2. Acercarse a la ventana de la casa (x≈5, y≈-1, planta 0) y hacer clic derecho sobre ella.
-3. Elegir «Cerrar cortinas» y comprobar que la ventana se oscurece.
-4. Acercarse a María o Carlos y hacer clic derecho sobre su cuerpo.
-5. Hacer clic derecho lejos de todo y comprobar que no aparece nada.
-6. Responder las 5 preguntas anteriores.
+2. Alejarse de María o Carlos hasta que salgan de pantalla y volver.
+3. Repetir con el policía para comprobar gorra/placa en ambos modos.
+4. Responder las 5 preguntas anteriores.
 
 ## Pendiente / no verificado
 
-- **LOD/fallback 8-dir de NPC**: el fallback pre-renderizado existe pero no se activa por
-  distancia; sigue pendiente.
 - **Diseño definitivo de personajes**: aplazado expresamente por el usuario.
-- **Input físico real de teclado/ratón**: la sonda usa eventos sintéticos; el ratón real
-  queda **no verificado** en esta ejecución.
+- **Input físico real de teclado/ratón**: las sondas usan teleport/eventos sintéticos; el ratón
+  real queda **no verificado**.
+- El ocultado breve del sprite durante la primera pre-renderización no se ha medido en todas
+  las resoluciones/zooms (no verificado).
 
 ---
 
-Cuando el usuario responda «sí» a las 5 preguntas, se cierra esta puerta y se pasa al
-**LOD/fallback 8-dir** de NPC.
+Cuando el usuario responda «sí» a las 5 preguntas, se cierra esta puerta y queda pendiente el
+**diseño definitivo de personajes**, que el usuario aplazó.

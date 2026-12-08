@@ -39,7 +39,7 @@ var _accessories: Dictionary = {}
 
 
 func _ready() -> void:
-	if OS.has_feature("headless"):
+	if DisplayServer.get_name() == "headless":
 		transparent_bg = true
 		size = render_size
 		render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -338,7 +338,7 @@ func _setup_placeholder_animations() -> void:
 	# Run: faster, wider stride.
 	lib.add_animation("run", _create_stride_animation(0.38, 0.85))
 
-	if _animation_player != null and not OS.has_feature("headless"):
+	if _animation_player != null and DisplayServer.get_name() != "headless":
 		call_deferred("_play_idle_deferred")
 
 
@@ -414,7 +414,7 @@ func _apply_direction_rotation(dir: int) -> void:
 
 
 func pre_render_fallbacks() -> void:
-	if not use_3d_model or OS.has_feature("headless"):
+	if not use_3d_model or DisplayServer.get_name() == "headless":
 		return
 	var states: Array[String] = ["idle", "walk", "run"]
 	_fallback_sprites.clear()
@@ -438,3 +438,9 @@ func get_fallback_sprite(state: String, dir: int) -> Texture2D:
 		return null
 	dir = wrapi(dir, 0, 8)
 	return _fallback_sprites[state].get(dir, null)
+
+
+## Libera las texturas pre-renderizadas cuando el NPC ya guardó su copia; el
+## viewport puede reutilizarse para otra apariencia sin arrastrar memoria.
+func clear_fallback_sprites() -> void:
+	_fallback_sprites.clear()
