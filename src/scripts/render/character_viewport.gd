@@ -143,6 +143,9 @@ func _capture_materials_and_accessories(root: Node3D) -> void:
 				_materials[key].append(copy)
 			for accessory_name: String in ["Cap", "CapBrim", "Bag", "BagStrap", "Badge", "Apron"]:
 				if node.name == accessory_name:
+					# Los accesorios nacen ocultos: solo se muestran si la variante
+					# del personaje lo pide. Si no, parecían cajas pegadas al cuerpo.
+					mi.visible = false
 					_accessories[accessory_name] = mi
 		for child: Node in node.get_children():
 			stack.append(child)
@@ -290,9 +293,16 @@ func _aplicar_a_intencion(key: String, color: Color) -> void:
 ## "Bag", "Apron", ...). Sirve para diferenciar variantes de NPC (policía,
 ## dependienta, civil) sin duplicar modelos.
 func set_accessory(name: String, show: bool) -> void:
-	var acc: MeshInstance3D = _accessories.get(name, null)
-	if acc != null:
-		acc.visible = show
+	## "Cap" incluye la visera y "Bag" la correa, para que la variante se vea completa.
+	var names: Array[String] = [name]
+	if name == "Cap":
+		names = ["Cap", "CapBrim"]
+	elif name == "Bag":
+		names = ["Bag", "BagStrap"]
+	for n: String in names:
+		var acc: MeshInstance3D = _accessories.get(n, null)
+		if acc != null:
+			acc.visible = show
 
 
 func _on_tree_exiting() -> void:

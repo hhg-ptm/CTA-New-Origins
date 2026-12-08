@@ -54,6 +54,31 @@ Alcance: sustituir el modelo procedural de cápsulas por un modelo Blender origi
 - Las rutas de los NPC siguen fuera de edificios (acera/plaza); ninguna pasa por muros.
 - Las escaleras siguen sin [E] y sin teletransporte; cutaway solo en interiores.
 
+## Segundo pase (D8b): accesorios que parecían cajas
+
+### Diagnóstico
+
+- El GLB exportaba todos los accesorios visibles. `set_accessory` solo activaba los que la variante pedía, pero **nunca ocultaba** los demás; por eso el jugador, María, Carlos y el policía mostraban gorra, visera, delantal, placa, bolso y correa a la vez, como cajas rosadas pegadas a la cabeza y al torso.
+- Además, la gorra era una caja plana y la banda frontal sobresalía de la cara.
+
+### Cambios
+
+`src/scripts/render/character_viewport.gd`
+- `_capture_materials_and_accessories` oculta todos los accesorios al capturarlos (`mi.visible = false`).
+- `set_accessory("Cap", true)` activa también `CapBrim`; `set_accessory("Bag", true)` activa también `BagStrap`.
+
+`tools/blender/build_character.py`
+- Gorra rediseñada como cúpula achatada + visera inclinada, con material `CapCloth` azul oscuro.
+- Placa fina con material metálico `Metal`; bolso y correa de cuero (`Leather`); delantal `ApronCloth` (oculto por defecto).
+- Eliminada `FaceBand`; añadidos ojos oscuros integrados (`EyeLeft`/`EyeRight`) y nariz más pequeña. Pelo ligeramente más bajo y achatado.
+
+### Evidencia
+
+- `_npc_variants_probe.tscn`: María visibles `["BagStrap","Bag"]`; Carlos `[]`; policía `["Badge","CapBrim","Cap"]`; jugador `[]`; 10 materiales por instancia.
+- `_model_probe.tscn`: sin `FaceBand`; nuevos materiales `CapCloth`, `Metal`, `Leather`, `ApronCloth`, `Eyes`; AABB pies en y=0, altura 1,72 m.
+- Capturas: `k15b_blender_fixed.png` (general) y `k15b_lineup.png` (primer plano de los cuatro).
+- `phaseK1_5_test_runner`: 31/0; `tools/verify.ps1`: ALL PASS.
+
 ## Pendiente
 
 - **D6** (menú contextual) sigue abierto.

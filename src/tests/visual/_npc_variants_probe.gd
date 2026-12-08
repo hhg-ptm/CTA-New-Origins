@@ -28,6 +28,7 @@ func _ready() -> void:
 				str(npc.shirt_color), str(npc.pants_color), str(npc.hair_color),
 				str(npc.wear_cap), str(npc.wear_badge), str(npc.wear_bag), str(npc.wear_apron),
 			])
+			_print_visible_accessories(npc.npc_name, npc.get("_char_viewport") as CharacterViewport)
 	var seen: Array[Color] = []
 	for c: Color in shirts:
 		var found := false
@@ -51,6 +52,19 @@ func _ready() -> void:
 				print("[NpcVariantsProbe] jugador model_path=%s materiales=%d accesorios=%d" % [
 					vp.model_path, vp._materials.size(), vp._accessories.size()
 				])
+				_print_visible_accessories("jugador", vp)
 			else:
 				print("[NpcVariantsProbe] jugador sin CharacterViewport (headless)")
 	get_tree().quit()
+
+
+func _print_visible_accessories(label: String, vp: CharacterViewport) -> void:
+	if vp == null:
+		print("[NpcVariantsProbe] %s sin viewport" % label)
+		return
+	var vis: Array[String] = []
+	for acc_name: String in vp._accessories.keys():
+		var mi: MeshInstance3D = vp._accessories[acc_name] as MeshInstance3D
+		if mi != null and mi.visible:
+			vis.append(acc_name)
+	print("[NpcVariantsProbe] %s accesorios visibles=%s" % [label, str(vis)])

@@ -2,10 +2,12 @@
 
 ## Tarea actual
 
-**K1.5-D8 — personajes con modelo Blender y escaleras desbloqueadas** — el
-humanoide usa ahora el modelo Blender original `char_base.glb` (cabeza, torso,
-brazos y piernas separados, ~1.73 m, pies en el suelo) teñido por instancia con
-accesorios diferenciados (policía: gorra+placa; María: bolso). Las escaleras se
+**K1.5-D8b — accesorios de personaje corregidos** — el humanoide usa el modelo
+Blender original `char_base.glb` (cabeza, torso, brazos y piernas separados,
+~1.73 m, pies en el suelo) teñido por instancia. Los accesorios (gorra, visera,
+delantal, placa, bolso, correa) nacen ocultos y solo se activan por variante
+(policía: gorra+visera+placa; María: bolso+correa; jugador y Carlos: ninguno),
+con gorra de cúpula y visera, placa metálica y bolso de cuero. Las escaleras se
 recorren caminando y el personaje no se queda pillado ni con la animación
 congelada al cambiar de planta. Pendiente validación visual en
 `reports/LATEST.md`; después, D6 (menú contextual) y LOD/fallback 8-dir de NPC.

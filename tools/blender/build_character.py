@@ -92,21 +92,29 @@ def build() -> None:
     hair = make_material("Hair", (0.16, 0.12, 0.09))
     shoes = make_material("Shoes", (0.10, 0.10, 0.12))
     accent = make_material("Accent", (0.55, 0.18, 0.16))
+    eye = make_material("Eyes", (0.10, 0.09, 0.09))
+    leather = make_material("Leather", (0.21, 0.14, 0.10))
+    metal = make_material("Metal", (0.72, 0.62, 0.35), 0.45)
+    cap_cloth = make_material("CapCloth", (0.12, 0.16, 0.24))
+    apron_cloth = make_material("ApronCloth", (0.32, 0.30, 0.27))
 
     # Torso: caja con bevel; el pecho separado ensancha los hombros.
     torso = add_box("Torso", (0.38, 0.22, 0.62), (0.0, 0.0, 1.11), shirt, 0.05)
     add_box("Chest", (0.44, 0.24, 0.26), (0.0, 0.0, 1.30), shirt, 0.05)
     add_box("Hips", (0.34, 0.22, 0.18), (0.0, 0.0, 0.80), pants, 0.04)
 
-    # Cabeza y pelo. El pivote permite girar la cabeza sin mover el cuerpo.
+    # Cabeza, pelo, ojos y nariz. El pivote permite girar la cabeza sin mover el cuerpo.
     head_pivot = add_empty("HeadPivot", (0.0, 0.0, 1.55))
     head = add_sphere("Head", 0.14, (0.0, 0.0, 1.55), skin, (1.0, 0.95, 1.10))
-    hair_obj = add_sphere("Hair", 0.145, (0.0, 0.01, 1.61), hair, (1.0, 1.0, 0.72))
-    nose = add_box("Nose", (0.04, 0.06, 0.05), (0.0, -0.14, 1.54), skin, 0.01)
-    band = add_box("FaceBand", (0.16, 0.03, 0.04), (0.0, -0.135, 1.57), accent, 0.005)
-    cap = add_box("Cap", (0.30, 0.30, 0.06), (0.0, 0.0, 1.70), accent, 0.02)
-    brim = add_box("CapBrim", (0.20, 0.12, 0.03), (0.0, -0.16, 1.68), accent, 0.01)
-    for obj in (head, hair_obj, nose, band, cap, brim):
+    hair_obj = add_sphere("Hair", 0.147, (0.0, 0.015, 1.60), hair, (1.0, 1.02, 0.62))
+    nose = add_box("Nose", (0.035, 0.05, 0.045), (0.0, -0.145, 1.53), skin, 0.008)
+    eye_left = add_sphere("EyeLeft", 0.022, (-0.052, -0.125, 1.575), eye, (1.0, 0.6, 1.0))
+    eye_right = add_sphere("EyeRight", 0.022, (0.052, -0.125, 1.575), eye, (1.0, 0.6, 1.0))
+    # Gorra opcional: cúpula achatada + visera. Godot la oculta salvo en el policía.
+    cap = add_sphere("Cap", 0.155, (0.0, 0.01, 1.635), cap_cloth, (1.0, 1.0, 0.55))
+    brim = add_box("CapBrim", (0.22, 0.10, 0.022), (0.0, -0.17, 1.645), cap_cloth, 0.008,
+                   rotation=(math.radians(-12.0), 0.0, 0.0))
+    for obj in (head, hair_obj, nose, eye_left, eye_right, cap, brim):
         parent_keep(obj, head_pivot)
 
     # Brazos y manos.
@@ -125,12 +133,12 @@ def build() -> None:
         parent_keep(leg, pivot)
         parent_keep(shoe, pivot)
 
-    # Accesorios que Godot activa/desactiva por variante de NPC.
-    bag = add_box("Bag", (0.16, 0.10, 0.22), (0.26, 0.02, 0.95), accent, 0.02)
-    strap = add_box("BagStrap", (0.04, 0.02, 0.40), (0.20, -0.11, 1.18), accent, 0.005,
-                    rotation=(0.0, math.radians(20.0), 0.0))
-    badge = add_box("Badge", (0.05, 0.02, 0.06), (-0.12, -0.13, 1.28), accent, 0.005)
-    apron = add_box("Apron", (0.28, 0.02, 0.34), (0.0, -0.13, 1.02), accent, 0.005)
+    # Accesorios opcionales; Godot los oculta y activa según la variante del NPC.
+    bag = add_box("Bag", (0.12, 0.14, 0.18), (0.205, 0.01, 0.98), leather, 0.02)
+    strap = add_box("BagStrap", (0.028, 0.012, 0.34), (0.12, -0.108, 1.18), leather, 0.004,
+                    rotation=(0.0, math.radians(14.0), 0.0))
+    badge = add_box("Badge", (0.045, 0.012, 0.05), (-0.10, -0.118, 1.30), metal, 0.004)
+    apron = add_box("Apron", (0.24, 0.012, 0.32), (0.0, -0.118, 1.03), apron_cloth, 0.004)
     for obj in (bag, strap, badge, apron):
         parent_keep(obj, torso)
 

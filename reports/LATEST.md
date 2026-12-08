@@ -1,7 +1,51 @@
-# Última actualización: K1.5-D8 — personajes con modelo Blender y escaleras desbloqueadas
+# Última actualización: K1.5-D8b — accesorios de personaje corregidos
 
 Fecha: 2026-12-08
-HEAD previo: `12ed5dd` (K1.5-D7b escala y patrulla)
+HEAD previo: `ec0b1ec` (K1.5-D8 modelo Blender y escaleras)
 Informe detallado: `reports/K1.5-D8-personajes-blender/REPORT.md`
 
----\n\n## Qué se corrigió en esta ejecución\n\n- **Personajes con cuerpo humano (Blender)**: el modelo procedural de cápsulas fue sustituido por el modelo original `res://assets/characters/char_base.glb` generado con Blender 5.2.3: cabeza, torso, brazos y piernas como partes separadas, ~1.73 m de alto, pies en el suelo. Ya no se ven como un cilindro ni tienen las piernas desproporcionadas.\n- **NPCs que no son todos iguales**: cada personaje se tiñe por instancia (camisa/pantalón/pelo/piello) y se distinguen con accesorios del mismo modelo base: María lleva bolso, Carlos va de civil sin accesorios y el policía lleva gorra y placa. Los colores se aplican sin que cambiar el de un personaje afecte al de los demás (material duplicado por instancia).\n- **Escaleras sin atasco**: al cambiar de planta el jugador se reparenta y su `CharacterViewport` se liberaba; al reentrar no se pedía de vuelta, así que el sprite se quedaba con la textura y animación congeladas. Ahora `_enter_tree()` vuelve a adquirir el viewport del pool. Verificado: el jugador sube caminando (anim=`walk`), cambia de planta a los ~75 frames y puede seguir moviéndose tras la transición (sin teletransporte ni bloqueo).\n- **Tamaño y anclaje mantenidos**: `SPRITE_SCALE = 0.85`, pies anclados con `FEET_SPRITE_OFFSET = (0, -59)`; cuerpo renderizado ~102-108 px de alto (1,5 baldosas).\n\n## Evidencia de esta ejecución\n\n- `tools/verify.ps1`: **VERIFY: ALL PASS** (todos los runners de fase, incluido `phaseK1_5_test_runner`).\n- `phaseK1_5_test_runner`: **31 passed, 0 failed**.\n- Escena principal `res://scenes/main/main.tscn`: arranca en headless y renderiza (captura `capture_v3.png`, `err=0`, modo aristas).\n- Sonda de variantes (`_npc_variants_probe.tscn`): 3 NPCs en el grupo "npc", 3 colores de camisa distintos; María bag=true, Policía cap=true+badge=true, Carlos sin accesorios. Jugador: `model_path=res://assets/characters/char_base.glb`, 6 materiales por instancia, 6 accesorios disponibles.\n- Sonda de escaleras (`_stairs_probe.tscn` con el modelo Blender): sube 6 plantas de animación `walk`, transición a planta 1 en f=75, `locked=false` durante y después, desplazamiento tras soltar = 109,6 px (no está pillado).\n- Sonda de movimiento (`_npc_probe.tscn`): María +222 px, Carlos +187 px, policía +563 px en 9 s; `anim=walk`; waypoints 1→2→3; sin atascos.\n- Captura: `C:\\Users\\cerbe\\AppData\\Local\\Temp\\opencode\\k15b_blender_npc.png` (escena principal con jugador y NPCs en la calle/plaza).\n\n## Validación visual (responder sí/no)\n\n1. ¿Los personajes se ven como humanoides con cabeza, torso, brazos y piernas separados, y proporciones humanas (no cilindro, no piernas desproporcionadas)?\n2. ¿Se aprecia que María, Carlos y el policía se ven distintos (colores de ropa y accesorios: policía con gorra y placa, María con bolso)?\n3. ¿Subir las escaleras con el jugador se ve como una subida caminando y el personaje NO se queda pillado ni con la animación congelada al cambiar de planta?\n4. ¿El tamaño sigue siendo coherente con el mundo (≈1,5 baldosas de alto, sin gigantes)?\n5. ¿La escena principal arranca y los tres NPC caminan por las aceras/plaza sin atascarse tras 10-15 s de espera?\n\n## Cómo validar\n\n1. Ejecutar `godot --path src res://scenes/main/main.tscn` (o F5 en el editor).\n2. Esperar 10-15 s sin tocar nada: deben pasar María, Carlos y el policía por las aceras/plaza.\n3. Acercar al jugador con WASD a la escalera de la casa (x≈2, y≈-2) y subir: observar la animación de subida y que al llegar arriba puede seguir moviéndose.\n4. Responder las 5 preguntas anteriores.\n\n## Pendiente / no verificado\n\n- **D6** (menú contextual sin disparador) sigue abierto.\n- **LOD/fallback 8-dir**: los NPC usan el viewport 3D en vivo; el fallback pre-renderizado existe pero no se activa por distancia.\n- No se ha probado input físico real de teclado/ratón (solo sonda con `Input.action_*` y capturas automáticas): **no verificado**.\n- El informe global anterior queda en `reports/GLOBAL-2026-12-06.md`.\n\n---\n\nCuando el usuario responda \"sí\" a las 5 preguntas, se cierra esta puerta y se pasa a **D6 (menú contextual)** y al **LOD/fallback 8-dir** de NPC.\n")
+---
+
+## Qué se corrigió en esta ejecución
+
+- **Cajas extrañas en cabeza y torso**: los accesorios del modelo (gorra, visera, delantal, placa, bolso, correa) se mostraban todos por defecto, así que cada personaje parecía llevar placas rosadas pegadas. Ahora **nacen ocultos** y solo se activan para la variante que los pide: jugador y Carlos sin accesorios, María con bolso + correa, policía con gorra + visera + placa.
+- **Accesorios rediseñados** en Blender 5.2.3: la gorra es una cúpula achatada con visera (antes una tapa plana), la placa es una pieza metálica fina, el bolso es cuero con correa y el delantal queda oculto. Se eliminó la banda frontal que sobresalía de la cara y se integraron ojos oscuros en la cabeza.
+- **Variantes siguen diferenciadas**: María (camisa marrón + bolso), Carlos (verde, sin accesorios), policía (uniforme azul oscuro + gorra y placa), jugador (azul, sin accesorios).
+
+## Evidencia de esta ejecución
+
+- `phaseK1_5_test_runner`: **31 passed, 0 failed**.
+- `tools/verify.ps1`: **VERIFY: ALL PASS**.
+- Sonda de variantes (`_npc_variants_probe.tscn`):
+  - María visibles = `["BagStrap", "Bag"]`.
+  - Carlos visibles = `[]`.
+  - Policía visibles = `["Badge", "CapBrim", "Cap"]`.
+  - Jugador visibles = `[]`; 10 materiales por instancia.
+- Sonda de modelo (`_model_probe.tscn`): jerarquía sin `FaceBand`; nuevos materiales `CapCloth`, `Metal`, `Leather`, `ApronCloth`, `Eyes`; AABB pies en y=0, altura 1,72 m.
+- Capturas: `C:\Users\cerbe\AppData\Local\Temp\opencode\k15b_blender_fixed.png` (escena general) y `...\k15b_lineup.png` (primer plano de los cuatro personajes).
+
+## Validación visual (responder sí/no)
+
+1. ¿Los personajes se ven como humanoides con cabeza, torso, brazos y piernas separados, y proporciones humanas (no cilindro, no piernas desproporcionadas)?
+2. ¿Han desaparecido las cajas extrañas de la cabeza y el pecho (sin placas rosadas pegadas)?
+3. ¿Se distingue a María (bolso), Carlos (civil) y el policía (gorra y placa) sin que parezcan accesorios rotos?
+4. ¿Subir las escaleras sigue siendo una subida caminando, sin quedarse pillado ni con la animación congelada?
+5. ¿El tamaño sigue siendo coherente con el mundo (≈1,5 baldosas de alto, sin gigantes)?
+
+## Cómo validar
+
+1. Ejecutar `godot --path src res://scenes/main/main.tscn` (o F5).
+2. Esperar 10-15 s y acercarse con WASD a los NPC para verlos de cerca.
+3. Subir la escalera de la casa (x≈2, y≈-2) y comprobar que no se bloquea.
+4. Responder las 5 preguntas anteriores.
+
+## Pendiente / no verificado
+
+- **D6** (menú contextual) sigue abierto.
+- **LOD/fallback 8-dir**: los NPC usan el viewport 3D en vivo; el fallback pre-renderizado existe pero no se activa por distancia.
+- Input físico real de teclado/ratón: **no verificado** (solo sondas con `Input.action_*` y capturas automáticas).
+- El informe global anterior queda en `reports/GLOBAL-2026-12-06.md`.
+
+---
+
+Cuando el usuario responda "sí" a las 5 preguntas, se cierra esta puerta y se pasa a **D6 (menú contextual)** y al **LOD/fallback 8-dir** de NPC.
