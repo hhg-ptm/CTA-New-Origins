@@ -568,6 +568,7 @@ func _spawn_npcs_and_shops() -> void:
 	npc1.shirt_color = Color("#8f5946")
 	npc1.pants_color = Color("#343942")
 	npc1.hair_color = Color("#4a2f22")
+	npc1.wear_bag = true
 	npc1.waypoints = [
 		_floor_0.ground_layer.map_to_local(Vector2i(-5, -3)),
 		_floor_0.ground_layer.map_to_local(Vector2i(-2, -3)),
@@ -599,6 +600,8 @@ func _spawn_npcs_and_shops() -> void:
 		_floor_0.ground_layer.map_to_local(Vector2i(2, 1)),
 		_floor_0.ground_layer.map_to_local(Vector2i(-3, 1)),
 	]
+	police.wear_cap = true
+	police.wear_badge = true
 	police.position = police.waypoints[0]
 	_floor_0.y_sort_root.add_child(police)
 

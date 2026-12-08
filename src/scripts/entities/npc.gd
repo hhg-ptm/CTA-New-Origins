@@ -13,6 +13,12 @@ const VIEWPORT_SCRIPT: Script = preload("res://scripts/render/character_viewport
 @export var shirt_color: Color = Color("#6f584c")
 @export var pants_color: Color = Color("#2f333a")
 @export var hair_color: Color = Color("#3a2b22")
+## Variantes de ropa visibles (sobre el modelo Blender base) para que los NPC
+## no sean todos iguales sin duplicar modelos.
+@export var wear_cap: bool = false
+@export var wear_badge: bool = false
+@export var wear_bag: bool = false
+@export var wear_apron: bool = false
 
 var _waypoint_index: int = 0
 var _pause_timer: float = 0.0
@@ -71,6 +77,10 @@ func _setup_visual() -> void:
 		add_child(_char_viewport)
 	if _char_viewport != null:
 		_char_viewport.set_appearance(shirt_color, pants_color, hair_color)
+		_char_viewport.set_accessory("Cap", wear_cap)
+		_char_viewport.set_accessory("Badge", wear_badge)
+		_char_viewport.set_accessory("Bag", wear_bag)
+		_char_viewport.set_accessory("Apron", wear_apron)
 		_sprite.texture = _char_viewport.get_texture()
 
 

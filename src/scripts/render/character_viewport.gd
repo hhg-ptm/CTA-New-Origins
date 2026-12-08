@@ -1,6 +1,8 @@
 class_name CharacterViewport
 extends SubViewport
-## Renders an articulated 3D humanoid placeholder into a 2D Sprite2D via ViewportTexture.
+## Renders an articulated 3D humanoid into a 2D Sprite2D via ViewportTexture.
+## Usa el modelo Blender original `char_base.glb` (cabeza, torso, brazos y piernas
+## separados, pies en el suelo) con respaldo procedural si falta el archivo.
 ## transparent_bg + own_world_3d for isolation. Supports 8-directional
 ## animated characters (idle/walk/run) with pre-rendered fallback for LOD.
 
@@ -11,24 +13,29 @@ extends SubViewport
 ## Si true, usa el modelo 3D animado; si false, usa sprites pre-renderizados 8-dir.
 @export var use_3d_model: bool = true
 
+@export var model_path: String = "res://assets/characters/char_base.glb"
+## Si la carga del GLB falla, se genera un modelo procedural de respaldo para
+## que el juego no se quede sin personajes.
+@export var use_procedural_fallback: bool = true
+
 const TARGET_HEIGHT_M: float = 0.88
 const FEET_SPRITE_OFFSET: Vector2 = Vector2(0.0, -59.0)
 ## El cuerpo se renderiza a ~120 px de alto dentro de la textura; este factor
 ## lo deja en ~102 px de mundo (1,5 baldosas), coherente con puertas y props.
 const SPRITE_SCALE: float = 0.85
 
+## Nodos del modelo Blender (char_base.glb) que se animan o se muestran/ocultan.
 var _camera: Camera3D
-var _character_root: Node3D
+var _character_root: Node3D # raíz instanciada del GLB (o modelo procedural de respaldo)
 var _animation_player: AnimationPlayer
 var _current_state: String = "idle"
 var _current_direction: int = 2 # IsoMath index: 0=E, 1=SE, 2=S, 3=SW, 4=W, 5=NW, 6=N, 7=NE
-var _mesh_instance: MeshInstance3D
 var _fallback_sprites: Dictionary = {} # state -> direction -> Texture2D
 
-var _torso_mat: StandardMaterial3D
-var _pants_mat: StandardMaterial3D
-var _hair_mat: StandardMaterial3D
-var _skin_mat: StandardMaterial3D
+## Materiales del modelo indexados por nombre de recurso ("Shirt", "Pants", ...).
+var _materials: Dictionary = {}
+## Nodos accesorio indexados por nombre ("Cap", "Badge", "Bag", "Apron", ...).
+var _accessories: Dictionary = {}
 
 
 func _ready() -> void:
@@ -86,29 +93,94 @@ func _setup_3d_scene() -> void:
 	fill_light.rotation = Vector3(deg_to_rad(-30.0), deg_to_rad(-135.0), 0.0)
 	add_child(fill_light)
 
-	# Articulated low-poly humanoid (1.75m tall, feet at y=0, facing +Z locally).
+	# Articulated humanoid: modelo Blender original (char_base.glb) con pies en
+	# el suelo y ~1.73 m de alto; respaldo procedural si falta el archivo.
+	var glb: PackedScene = load(model_path) as PackedScene
+	if glb != null:
+		_character_root = glb.instantiate() as Node3D
+		_character_root.name = "CharacterRoot"
+		add_child(_character_root)
+		_capture_materials_and_accessories(_character_root)
+	else:
+		push_warning("CharacterViewport: no se pudo cargar %s; usando modelo procedural de respaldo." % model_path)
+		if use_procedural_fallback:
+			_build_procedural_model()
+		else:
+			push_error("CharacterViewport: no hay modelo 3D disponible para renderizar.")
+
+	# AnimationPlayer con pistas relativas al nodo raíz (biblioteca "").
+	_animation_player = AnimationPlayer.new()
+	_animation_player.name = "AnimationPlayer"
+	_character_root.add_child(_animation_player)
+	_setup_placeholder_animations()
+	_apply_direction_rotation(_current_direction)
+
+
+## Captura materiales y nodos accesorio del GLB. Cada mesh obtiene su propia
+## copia de material (duplicada) para que teñir un personaje no afecte a los
+## demás; se agrupan por intención ("Shirt", "Pants", ...) para teñir conjunto.
+func _capture_materials_and_accessories(root: Node3D) -> void:
+	_materials = {}
+	_accessories = {}
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is MeshInstance3D:
+			var mi: MeshInstance3D = node as MeshInstance3D
+			var base_mat: Material = null
+			if mi.material_override != null:
+				base_mat = mi.material_override
+			elif mi.mesh != null and mi.mesh.get_surface_count() > 0:
+				base_mat = mi.mesh.surface_get_material(0)
+			if base_mat != null and base_mat is StandardMaterial3D:
+				var key: String = base_mat.resource_name
+				if key == "":
+					key = node.name
+				var copy: StandardMaterial3D = base_mat.duplicate()
+				mi.material_override = copy
+				if not _materials.has(key):
+					_materials[key] = []
+				_materials[key].append(copy)
+			for accessory_name: String in ["Cap", "CapBrim", "Bag", "BagStrap", "Badge", "Apron"]:
+				if node.name == accessory_name:
+					_accessories[accessory_name] = mi
+		for child: Node in node.get_children():
+			stack.append(child)
+
+
+## Construye el modelo procedural de respaldo (cápsulas simples) si falta el GLB.
+func _build_procedural_model() -> void:
 	_character_root = Node3D.new()
 	_character_root.name = "CharacterRoot"
 	add_child(_character_root)
 
-	_torso_mat = _make_mat(Color(0.32, 0.45, 0.56))
-	_pants_mat = _make_mat(Color(0.22, 0.25, 0.30))
-	_hair_mat = _make_mat(Color(0.24, 0.18, 0.14))
-	_skin_mat = _make_mat(Color(0.84, 0.69, 0.57))
+	var torso_mat = _make_mat(Color(0.32, 0.45, 0.56))
+	var pants_mat = _make_mat(Color(0.22, 0.25, 0.30))
+	var hair_mat = _make_mat(Color(0.24, 0.18, 0.14))
+	var skin_mat = _make_mat(Color(0.84, 0.69, 0.57))
 	var shoe_mat: StandardMaterial3D = _make_mat(Color(0.16, 0.15, 0.14))
 	var visor_mat: StandardMaterial3D = _make_mat(Color(0.14, 0.16, 0.20))
 
+	_materials = {
+		"Shirt": torso_mat,
+		"Pants": pants_mat,
+		"Hair": hair_mat,
+		"Skin": skin_mat,
+		"Shoes": shoe_mat,
+		"Accent": visor_mat,
+	}
+
 	# Torso
-	_mesh_instance = MeshInstance3D.new()
-	_mesh_instance.name = "Torso"
+	var torso: MeshInstance3D = MeshInstance3D.new()
+	torso.name = "Torso"
 	var torso_mesh: BoxMesh = BoxMesh.new()
 	torso_mesh.size = Vector3(0.34, 0.56, 0.20)
-	_mesh_instance.mesh = torso_mesh
-	_mesh_instance.material_override = _torso_mat
-	_mesh_instance.position = Vector3(0.0, 1.12, 0.0)
-	_character_root.add_child(_mesh_instance)
+	torso.mesh = torso_mesh
+	torso.material_override = torso_mat
+	torso.position = Vector3(0.0, 1.12, 0.0)
+	_character_root.add_child(torso)
 
-	# Head + Hair + Eyes/Visor facing +Z
+	# Head + Hair + band facing +Z
 	var head_pivot: Node3D = Node3D.new()
 	head_pivot.name = "HeadPivot"
 	head_pivot.position = Vector3(0.0, 1.54, 0.0)
@@ -120,7 +192,7 @@ func _setup_3d_scene() -> void:
 	head_mesh.radius = 0.135
 	head_mesh.height = 0.27
 	head.mesh = head_mesh
-	head.material_override = _skin_mat
+	head.material_override = skin_mat
 	head_pivot.add_child(head)
 
 	var hair: MeshInstance3D = MeshInstance3D.new()
@@ -129,7 +201,7 @@ func _setup_3d_scene() -> void:
 	hair_mesh.radius = 0.142
 	hair_mesh.height = 0.20
 	hair.mesh = hair_mesh
-	hair.material_override = _hair_mat
+	hair.material_override = hair_mat
 	hair.position = Vector3(0.0, 0.055, -0.015)
 	head_pivot.add_child(hair)
 
@@ -143,21 +215,14 @@ func _setup_3d_scene() -> void:
 	head_pivot.add_child(face_band)
 
 	# Arms
-	_add_limb("LeftArmPivot", Vector3(-0.23, 1.36, 0.0), 0.06, 0.48, _torso_mat, Vector3(0.0, -0.22, 0.0))
-	_add_limb("RightArmPivot", Vector3(0.23, 1.36, 0.0), 0.06, 0.48, _torso_mat, Vector3(0.0, -0.22, 0.0))
+	_add_limb("LeftArmPivot", Vector3(-0.23, 1.36, 0.0), 0.06, 0.48, torso_mat, Vector3(0.0, -0.22, 0.0))
+	_add_limb("RightArmPivot", Vector3(0.23, 1.36, 0.0), 0.06, 0.48, torso_mat, Vector3(0.0, -0.22, 0.0))
 
 	# Legs + Shoes
-	var left_leg: Node3D = _add_limb("LeftLegPivot", Vector3(-0.095, 0.84, 0.0), 0.075, 0.72, _pants_mat, Vector3(0.0, -0.36, 0.0))
-	var right_leg: Node3D = _add_limb("RightLegPivot", Vector3(0.095, 0.84, 0.0), 0.075, 0.72, _pants_mat, Vector3(0.0, -0.36, 0.0))
+	var left_leg: Node3D = _add_limb("LeftLegPivot", Vector3(-0.095, 0.84, 0.0), 0.075, 0.72, pants_mat, Vector3(0.0, -0.36, 0.0))
+	var right_leg: Node3D = _add_limb("RightLegPivot", Vector3(0.095, 0.84, 0.0), 0.075, 0.72, pants_mat, Vector3(0.0, -0.36, 0.0))
 	_add_shoe(left_leg, shoe_mat)
 	_add_shoe(right_leg, shoe_mat)
-
-	# AnimationPlayer
-	_animation_player = AnimationPlayer.new()
-	_animation_player.name = "AnimationPlayer"
-	_character_root.add_child(_animation_player)
-	_setup_placeholder_animations()
-	_apply_direction_rotation(_current_direction)
 
 
 func _make_mat(col: Color) -> StandardMaterial3D:
@@ -209,14 +274,25 @@ func set_appearance(
 	hair_color: Color,
 	skin_color: Color = Color(0.84, 0.69, 0.57)
 ) -> void:
-	if _torso_mat != null:
-		_torso_mat.albedo_color = shirt_color
-	if _pants_mat != null:
-		_pants_mat.albedo_color = pants_color
-	if _hair_mat != null:
-		_hair_mat.albedo_color = hair_color
-	if _skin_mat != null:
-		_skin_mat.albedo_color = skin_color
+	_aplicar_a_intencion("Shirt", shirt_color)
+	_aplicar_a_intencion("Pants", pants_color)
+	_aplicar_a_intencion("Hair", hair_color)
+	_aplicar_a_intencion("Skin", skin_color)
+
+
+## Aplica un color a todas las meshes de una intención (ej. todas las de "Shirt").
+func _aplicar_a_intencion(key: String, color: Color) -> void:
+	for mat: StandardMaterial3D in _materials.get(key, []):
+		mat.albedo_color = color
+
+
+## Activa o desactiva un accesorio del modelo por nombre ("Cap", "Badge",
+## "Bag", "Apron", ...). Sirve para diferenciar variantes de NPC (policía,
+## dependienta, civil) sin duplicar modelos.
+func set_accessory(name: String, show: bool) -> void:
+	var acc: MeshInstance3D = _accessories.get(name, null)
+	if acc != null:
+		acc.visible = show
 
 
 func _on_tree_exiting() -> void:

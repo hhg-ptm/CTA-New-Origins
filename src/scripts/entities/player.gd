@@ -119,6 +119,15 @@ func _ensure_viewport() -> void:
 	_sprite.centered = true
 
 
+func _enter_tree() -> void:
+	# Al cambiar de planta el jugador se reparenta: `_exit_tree()` libera su
+	# CharacterViewport y, como `_ready()` no se vuelve a ejecutar, el sprite se
+	# quedaba con la última textura y la animación congelada. Al reentrar hay
+	# que volver a pedir un viewport al pool.
+	if not OS.has_feature("headless") and _char_viewport == null:
+		call_deferred("_ensure_viewport")
+
+
 func _exit_tree() -> void:
 	if _viewport_pool != null and _char_viewport != null:
 		_viewport_pool.call("release", get_instance_id())

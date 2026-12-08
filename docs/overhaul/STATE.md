@@ -2,10 +2,14 @@
 
 ## Tarea actual
 
-**K1.5-D7b — escala y movimiento de personajes** — humanoide a ~102 px con pies
-anclados y los tres NPC patrullando/animando. Pendiente validación visual en
-`reports/LATEST.md`; después, D6 y LOD de NPC. El informe global anterior queda
-en `reports/GLOBAL-2026-12-06.md`.
+**K1.5-D8 — personajes con modelo Blender y escaleras desbloqueadas** — el
+humanoide usa ahora el modelo Blender original `char_base.glb` (cabeza, torso,
+brazos y piernas separados, ~1.73 m, pies en el suelo) teñido por instancia con
+accesorios diferenciados (policía: gorra+placa; María: bolso). Las escaleras se
+recorren caminando y el personaje no se queda pillado ni con la animación
+congelada al cambiar de planta. Pendiente validación visual en
+`reports/LATEST.md`; después, D6 (menú contextual) y LOD/fallback 8-dir de NPC.
+El informe global anterior queda en `reports/GLOBAL-2026-12-06.md`.
 
 ---
 
@@ -69,7 +73,7 @@ en `reports/GLOBAL-2026-12-06.md`.
 | **Suelo (tiles 128×64)** | Procedural `ground_texture_factory.gd` (ruido, macro, variants) | Tileset artístico Cáceres: asfalto, acera, hierba, tierra, plaza | Alta |
 | **Muros (128×256, aristas N/W)** | Procedural `wall_texture_factory.gd` (ladrillo, yeso, piedra, variants, doors/windows baked) | Texturas PBR/hand-painted: ladrillo visto, enlucido, piedra, esquinas, dinteles | Alta |
 | **Tejados (128×64 + height 192)** | Procedural (teja curva, color variants) | Teja árabe, pizarra, chapa, aleros, caballetes | Alta |
-| **Personaje (cápsula 1.75m)** | Placeholder cápsula + AnimationPlayer procedural | Modelo Blender riggeado: base humanoide, 8-dir, idle/walk/run, equip slots (head/torso/legs/feet/hands/back) | Crítica |
+| **Personaje (1.73 m)** | Modelo Blender `char_base.glb`: cabeza, torso, brazos y piernas separados,\npies en el suelo, teñido por instancia, accesorios cap/badge/bag/apron | Texturas/PBR finales, más variantes de ropa, LOD 8-dir por distancia | Alta |
 | **NPCs (pool fallback 8-dir)** | Sprites pre-renderizados desde CharacterViewport | Mismos modelos que jugador + variants ropa/color | Alta |
 | **Vehículos** | Cápsulas/boxes procedurales | Modelos low-poly: turismo, furgoneta, moto, patrulla | Media |
 | **Props/Items (100+)** | Iconos procedurales `item_icon_factory.gd` (formas geométricas + color) | Atlas iconos 64×64 estilo UI + models 3D para world items | Media |
@@ -143,11 +147,11 @@ en `reports/GLOBAL-2026-12-06.md`.
 
 ## PRÓXIMA ACCIÓN REQUERIDA
 
-**Validación visual K1.5-D7b** (ver `reports/LATEST.md`):
-- Responder 4 preguntas sí/no sobre forma, tamaño, movimiento y animación de los
-  personajes.
-- Si todo es sí: cerrar el lote y pasar a **D6 (menú contextual)** y al
-  **LOD/fallback 8-dir** de NPC.
+**Validación visual K1.5-D8** (ver `reports/LATEST.md`):
+- Responder 5 preguntas sí/no sobre forma humana, diferencias entre NPC,
+  tránsito de escaleras sin atasco, tamaño y animación.
+- Si todo es sí: pasar a **D6 (menú contextual)** y al **LOD/fallback 8-dir**
+  de NPC.
 - La limpieza legacy K1.3d, el scope K2 y la estrategia de arte siguen pendientes
   de las decisiones de alcance del informe global
   (`reports/GLOBAL-2026-12-06.md`).
