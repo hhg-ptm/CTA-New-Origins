@@ -68,6 +68,7 @@ func _ready() -> void:
 	# textura cambia mientras los NPC se desplazan (no es una pose fija).
 	var walk_frames: int = -1
 	var seen_by_npc: Dictionary = {}
+	var speed_start: Dictionary = {}
 	if not npcs.is_empty():
 		var first: NPC = npcs[0] as NPC
 		var textures: Dictionary = first.get("_fallback_textures")
@@ -76,6 +77,7 @@ func _ready() -> void:
 		walk_frames = frames_dir0.size()
 		for node: Node in npcs:
 			seen_by_npc[node.get_instance_id()] = {}
+			speed_start[node.get_instance_id()] = (node as Node2D).global_position
 		for _i in range(120):
 			await get_tree().physics_frame
 			for node: Node in npcs:
@@ -87,9 +89,18 @@ func _ready() -> void:
 	for key: int in seen_by_npc.keys():
 		if seen_by_npc[key].size() > 1:
 			animated += 1
+	var speeds: Array[String] = []
+	var best_speed: float = 0.0
+	for node: Node in npcs:
+		if node is NPC:
+			var moved: float = (node as Node2D).global_position.distance_to(speed_start.get(node.get_instance_id(), Vector2.ZERO))
+			var speed: float = moved / 2.0
+			best_speed = maxf(best_speed, speed)
+			speeds.append("%s=%.0f" % [(node as NPC).npc_name, speed])
 	print("[NpcLodProbe] walk_frames=%d npcs_animados=%d/%d texturas=%s" % [
 		walk_frames, animated, npcs.size(), str(seen_by_npc.values().map(func(d: Dictionary) -> int: return d.size())),
 	])
+	print("[NpcLodProbe] velocidad_far_px_s=%s max=%.0f (walk_speed=90)" % [str(speeds), best_speed])
 
 	# Acerca al jugador a un NPC: debe recuperar el viewport 3D.
 	if not npcs.is_empty():

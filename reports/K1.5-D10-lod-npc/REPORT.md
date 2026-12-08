@@ -61,6 +61,24 @@ Pendiente abordado: **LOD/fallback 8-dir de NPC** (el fallback existía pero nun
 - `_npc_lod_probe.tscn`: `walk_frames=4`, `npcs_animados=3/3`, `texturas=[4, 4, 4]` mientras los tres NPC están lejos (la textura cambia, ya no hay pose fija); listo en 73 frames; pool `in_use=1, available=3`.
 - Coste: 72 texturas de 128×256 por NPC (~9 MB); asumible con 3 NPC, a vigilar al escalar a muchos viandantes.
 
+## Tercer pase (D10c): fluidez del movimiento lejano
+
+### Diagnóstico
+- El LOD antiguo de `_tick` **saltaba 2 de cada 3 frames de física** (`return` antes de `move_and_slide`). `move_and_slide()` usa el delta real de física, así que los NPC lejanos avanzaban ~30 px/s en vez de 90: efecto de cámara lenta.
+- Además, la zancada pre-renderizada tenía 4 fotogramas (6 fps), insuficiente para que el ciclo se viera fluido.
+
+### Cambios
+- `npc.gd`: eliminado el salto de frames; la simulación y el movimiento corren a 60 fps también de lejos. `step_delta` desaparece y los temporizadores usan `delta`.
+- `character_viewport.gd`: `walk` pasa a **8 fotogramas** por dirección (0 %, 12,5 %, …, 87,5 % del ciclo), ~12 fps de zancada. `run` deja de pre-renderizarse porque ningún NPC lo usa, así el coste total sigue en 72 texturas por NPC.
+
+### Evidencia (D10c)
+- `phaseK1_5_test_runner`: **44 passed, 0 failed**.
+- `tools/verify.ps1`: **VERIFY: ALL PASS**.
+- `_npc_lod_probe.tscn` con el jugador lejos:
+  - `walk_frames=8`, `npcs_animados=3/3`, `texturas=[9, 8, 8]`.
+  - `velocidad_far_px_s=["María=80","Carlos=89","Policía=89"] max=89` frente a `walk_speed=90` (antes ~30).
+  - Pool sigue liberado: `in_use=1, available=3`; listo en 73 frames.
+
 ## Cómo validar a mano
 
 1. `godot --path src res://scenes/main/main.tscn` (o F5).

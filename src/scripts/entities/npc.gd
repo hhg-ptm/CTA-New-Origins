@@ -30,7 +30,6 @@ const VIEWPORT_SCRIPT: Script = preload("res://scripts/render/character_viewport
 var _waypoint_index: int = 0
 var _pause_timer: float = 0.0
 var _stuck_timer: float = 0.0
-var _lod_skip: int = 0
 
 var _char_viewport: CharacterViewport = null
 var _viewport_pool: Node = null
@@ -123,18 +122,8 @@ func _tick(delta: float) -> void:
 	if waypoints.is_empty():
 		velocity = Vector2.ZERO
 		return
-	# LOD: far NPCs update less frequently, scaling step_delta accordingly.
-	var step_delta: float = delta
-	var players: Array = get_tree().get_nodes_in_group(&"player")
-	if not players.is_empty():
-		var p: Node2D = players[0] as Node2D
-		if p != null and global_position.distance_to(p.global_position) > 800.0:
-			_lod_skip += 1
-			if _lod_skip % 3 != 0:
-				return
-			step_delta = delta * 3.0
 	if _pause_timer > 0.0:
-		_pause_timer -= step_delta
+		_pause_timer -= delta
 		velocity = Vector2.ZERO
 		move_and_slide()
 		return
@@ -151,7 +140,7 @@ func _tick(delta: float) -> void:
 	velocity = dir * walk_speed
 	move_and_slide()
 	if is_on_wall():
-		_stuck_timer += step_delta
+		_stuck_timer += delta
 		if _stuck_timer > 0.75:
 			_stuck_timer = 0.0
 			_waypoint_index = (_waypoint_index + 1) % waypoints.size()
@@ -218,7 +207,7 @@ func _build_fallbacks() -> void:
 		_sprite.visible = true
 	if _char_viewport != vp:
 		return
-	for state: String in ["idle", "walk", "run"]:
+	for state: String in ["idle", "walk"]:
 		var per_dir: Dictionary = {}
 		var count: int = vp.get_fallback_frame_count(state)
 		for dir: int in range(8):

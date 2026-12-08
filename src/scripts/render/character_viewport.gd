@@ -23,9 +23,11 @@ const FEET_SPRITE_OFFSET: Vector2 = Vector2(0.0, -59.0)
 ## El cuerpo se renderiza a ~120 px de alto dentro de la textura; este factor
 ## lo deja en ~102 px de mundo (1,5 baldosas), coherente con puertas y props.
 const SPRITE_SCALE: float = 0.85
-## Fotogramas por estado en el fallback 8-dir. `walk`/`run` necesitan varios
-## para que la zancada no se vea como un deslizamiento con una pierna fija.
-const FALLBACK_FRAME_COUNTS: Dictionary = {"idle": 1, "walk": 4, "run": 4}
+## Fotogramas por estado en el fallback 8-dir. `walk` necesita bastantes para
+## que la zancada se vea fluida y no como una pose fija o a cámara lenta.
+## `run` no lo usan los NPC actuales, así que no se pre-renderiza.
+const FALLBACK_FRAME_COUNTS: Dictionary = {"idle": 1, "walk": 8, "run": 4}
+const FALLBACK_STATES: Array[String] = ["idle", "walk"]
 
 ## Nodos del modelo Blender (char_base.glb) que se animan o se muestran/ocultan.
 var _camera: Camera3D
@@ -419,7 +421,7 @@ func _apply_direction_rotation(dir: int) -> void:
 func pre_render_fallbacks() -> void:
 	if not use_3d_model or DisplayServer.get_name() == "headless":
 		return
-	var states: Array[String] = ["idle", "walk", "run"]
+	var states: Array[String] = FALLBACK_STATES
 	_fallback_sprites.clear()
 	for state: String in states:
 		var count: int = int(FALLBACK_FRAME_COUNTS.get(state, 1))
