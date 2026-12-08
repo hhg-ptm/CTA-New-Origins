@@ -53,5 +53,29 @@ func get_prompt_text() -> String:
 	return "[E] %s" % prompt_label
 
 
+## Acciones que ofrece el menú contextual (clic derecho). Por defecto, la
+## acción principal de [E] sin el prefijo de tecla. Las subclases pueden
+## devolver más de una.
+func get_context_actions() -> Array[String]:
+	var raw: String = get_prompt_text()
+	raw = raw.replace("[E] ", "").replace("[C] ", "")
+	if "|" in raw:
+		raw = raw.get_slice("|", 0).strip_edges()
+	var actions: Array[String] = []
+	if not raw.is_empty():
+		actions.append(raw)
+	return actions
+
+
+## Ejecuta la acción elegida en el menú: la primera equivale a [E] y la segunda
+## a la acción alternativa (interact_alt, p. ej. cortinas).
+func perform_context_action(actor: Node2D, action: String) -> void:
+	var actions: Array[String] = get_context_actions()
+	if actions.is_empty() or action == actions[0]:
+		interact(actor)
+	elif actions.size() > 1 and action == actions[1]:
+		interact_alt(actor)
+
+
 func set_floor_active(_active: bool) -> void:
 	pass

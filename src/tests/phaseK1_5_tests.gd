@@ -14,6 +14,7 @@ func _ready() -> void:
 	await _test_world_npcs_move_and_character_scale()
 	_test_light_renderer_active_floor()
 	_test_player_sprite_frame()
+	await _test_context_menu()
 
 	print("[TESTS K1.5] %d passed, %d failed" % [_passes, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -178,3 +179,90 @@ func _test_player_sprite_frame() -> void:
 	_check(sprite.frame == 0, "CharacterSprite del jugador empieza en frame 0")
 	_check(sprite.hframes * sprite.vframes == 1, "Sprite del jugador es de un solo frame")
 	player.free()
+
+
+class DummyInteractable extends Interactable:
+	var calls: Array[String] = []
+
+	func get_prompt_text() -> String:
+		return "[E] Usar  |  [C] Alternativa"
+
+	func get_context_actions() -> Array[String]:
+		return ["Usar", "Alternativa"]
+
+	func interact(_actor: Node2D) -> void:
+		calls.append("interact")
+
+	func interact_alt(_actor: Node2D) -> void:
+		calls.append("alt")
+
+
+class MockHud extends Node:
+	var shown: bool = false
+	var last_target: Node = null
+	var last_actions: Array = []
+
+	func show_context_menu(_pos: Vector2, target: Node, actions: Array[String]) -> void:
+		shown = true
+		last_target = target
+		last_actions = actions
+
+
+## D6: el clic derecho debe abrir un menú contextual con las acciones del
+## interactable/NPC bajo el cursor, y elegir una acción debe ejecutarla.
+func _test_context_menu() -> void:
+	var dummy: DummyInteractable = DummyInteractable.new()
+	add_child(dummy)
+	var acts: Array[String] = dummy.get_context_actions()
+	_check(acts == ["Usar", "Alternativa"], "Interactable expone sus acciones contextuales")
+
+	dummy.perform_context_action(null, "Alternativa")
+	_check(dummy.calls == ["alt"], "perform_context_action ejecuta la acción alternativa")
+	dummy.perform_context_action(null, "Usar")
+	_check(dummy.calls == ["alt", "interact"], "perform_context_action ejecuta la acción principal")
+
+	var hud: HUD = HUD.new()
+	add_child(hud)
+	hud._on_context_action_selected("Alternativa", dummy)
+	_check(dummy.calls.size() == 3 and dummy.calls[2] == "alt",
+		"HUD ejecuta la acción contextual elegida")
+	hud.queue_free()
+	dummy.queue_free()
+
+	# El jugador elige el objetivo bajo el cursor y avisa al HUD.
+	var scene: PackedScene = load("res://scenes/entities/player.tscn") as PackedScene
+	var player: PlayerController = scene.instantiate() as PlayerController
+	add_child(player)
+	await get_tree().process_frame
+	var mock: MockHud = MockHud.new()
+	add_child(mock)
+	player.set_hud(mock)
+	var target: DummyInteractable = DummyInteractable.new()
+	add_child(target)
+	target.global_position = Vector2(500, 500)
+	player.global_position = Vector2(460, 500)
+	player.set("_nearby_interactables", [target] as Array[Interactable])
+	var opened: bool = player.call("_open_context_menu", Vector2(504, 498))
+	_check(opened, "clic derecho sobre un interactable abre el menú")
+	_check(mock.shown and mock.last_target == target,
+		"el menú apunta al interactable bajo el cursor")
+	_check(mock.last_actions == ["Usar", "Alternativa"],
+		"el menú incluye todas las acciones del objetivo")
+
+	mock.shown = false
+	var empty_opened: bool = player.call("_open_context_menu", Vector2(2400, 2400))
+	_check(not empty_opened and not mock.shown,
+		"clic derecho sobre el vacío no abre el menú")
+
+	# Fuera del alcance de interacción tampoco se abre, aunque el clic caiga
+	# sobre la forma del objeto.
+	player.set("_nearby_interactables", [] as Array[Interactable])
+	player.global_position = Vector2.ZERO
+	mock.shown = false
+	var remote_opened: bool = player.call("_open_context_menu", Vector2(504, 498))
+	_check(not remote_opened and not mock.shown,
+		"un interactable fuera de alcance no abre el menú")
+
+	player.queue_free()
+	mock.queue_free()
+	target.queue_free()

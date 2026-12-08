@@ -246,6 +246,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		if target != null:
 			target.interact_alt(self)
 			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		# D6: menú contextual sobre el objeto/NPC bajo el cursor. Se usa la
+		# posición del clic (no el ratón actual) para que también funcione con
+		# eventos sintéticos y en capturas.
+		var click_world: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * event.position
+		if _open_context_menu(click_world):
+			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"toggle_flashlight"):
 		flashlight_on = not flashlight_on
 		_flashlight.enabled = flashlight_on
@@ -570,3 +577,78 @@ func _on_interactable_entered(area: Area2D) -> void:
 func _on_interactable_exited(area: Area2D) -> void:
 	if area is Interactable:
 		_nearby_interactables.erase(area)
+
+
+## D6: abre el menú contextual del objeto/NPC bajo el cursor. Devuelve true si
+## había un objetivo con acciones y el HUD lo mostró.
+func _open_context_menu(world_pos: Vector2) -> bool:
+	if _hud == null or not _hud.has_method("show_context_menu"):
+		return false
+	var target: Node = get_context_target_at(world_pos)
+	if target == null or not target.has_method("get_context_actions"):
+		return false
+	var actions: Array[String] = []
+	for action: Variant in target.call("get_context_actions"):
+		actions.append(str(action))
+	if actions.is_empty():
+		return false
+	_hud.call("show_context_menu", world_pos, target, actions)
+	return true
+
+
+## Objetivo del menú contextual: interactable o NPC más cercano al punto de
+## clic, con umbral para no abrir el menú sobre el vacío.
+func get_context_target_at(world_pos: Vector2) -> Node:
+	var best: Node = null
+	var best_dist: float = INF
+
+	# Interactables: primero la forma física exacta, luego la cercanía al ancla.
+	# Solo cuentan los que están al alcance de interacción del jugador.
+	var hit: Interactable = _interactable_at_point(world_pos)
+	if hit != null and hit.floor_index == current_floor \
+			and global_position.distance_to(hit.global_position) <= 64.0:
+		best = hit
+		best_dist = world_pos.distance_to(hit.global_position)
+	for item: Interactable in _nearby_interactables:
+		if not is_instance_valid(item) or item.floor_index != current_floor:
+			continue
+		var d: float = world_pos.distance_to(item.global_position)
+		if d <= 48.0 and d < best_dist:
+			best_dist = d
+			best = item
+
+	# NPCs: el sprite se dibuja desde los pies hacia arriba, así que se mide la
+	# distancia al segmento vertical que ocupa el cuerpo.
+	var npc_best: NPC = null
+	var npc_dist: float = 28.0
+	for node: Node in get_tree().get_nodes_in_group(&"npc"):
+		if node is NPC:
+			var n: NPC = node as NPC
+			if global_position.distance_squared_to(n.global_position) > 96.0 * 96.0:
+				continue
+			var feet: Vector2 = n.global_position
+			var head: Vector2 = feet + Vector2(0.0, -110.0)
+			var closest: Vector2 = Geometry2D.get_closest_point_to_segment(world_pos, feet, head)
+			var d: float = world_pos.distance_to(closest)
+			if d < npc_dist:
+				npc_dist = d
+				npc_best = n
+	if npc_best != null and npc_dist <= best_dist:
+		best = npc_best
+	return best
+
+
+func _interactable_at_point(world_pos: Vector2) -> Interactable:
+	if not is_inside_tree():
+		return null
+	var params: PhysicsPointQueryParameters2D = PhysicsPointQueryParameters2D.new()
+	params.position = world_pos
+	params.collision_mask = 16 # Layer 5: Interactables
+	params.collide_with_areas = true
+	params.collide_with_bodies = false
+	var hits: Array[Dictionary] = get_world_2d().direct_space_state.intersect_point(params, 8)
+	for hit: Dictionary in hits:
+		var collider: Object = hit.get("collider")
+		if collider is Interactable:
+			return collider as Interactable
+	return null

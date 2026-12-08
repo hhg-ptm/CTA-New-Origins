@@ -70,6 +70,14 @@ func get_prompt_text() -> String:
 	return "%s  |  %s" % [win_text, cur_text]
 
 
+## La ventana ofrece dos acciones: abrir/cerrar y cortinas.
+func get_context_actions() -> Array[String]:
+	var actions: Array[String] = []
+	actions.append("Cerrar ventana" if is_open else "Abrir ventana")
+	actions.append("Abrir cortinas" if curtains_closed else "Cerrar cortinas")
+	return actions
+
+
 func set_floor_active(active: bool) -> void:
 	_floor_is_active = active
 	monitorable = active

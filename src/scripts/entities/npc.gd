@@ -156,5 +156,16 @@ func interact(_actor: Node2D) -> void:
 	EventBus.notification_pushed.emit("%s: Hola, ¿qué tal?" % npc_name, &"info")
 
 
+## Acciones del menú contextual (clic derecho) para un NPC.
+func get_context_actions() -> Array[String]:
+	var actions: Array[String] = []
+	actions.append("Hablar con %s" % npc_name)
+	return actions
+
+
+func perform_context_action(actor: Node2D, _action: String) -> void:
+	interact(actor)
+
+
 func get_prompt_text() -> String:
 	return "[E] Hablar con %s" % npc_name

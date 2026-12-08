@@ -2,16 +2,14 @@
 
 ## Tarea actual
 
-**K1.5-D8b — accesorios de personaje corregidos** — el humanoide usa el modelo
-Blender original `char_base.glb` (cabeza, torso, brazos y piernas separados,
-~1.73 m, pies en el suelo) teñido por instancia. Los accesorios (gorra, visera,
-delantal, placa, bolso, correa) nacen ocultos y solo se activan por variante
-(policía: gorra+visera+placa; María: bolso+correa; jugador y Carlos: ninguno),
-con gorra de cúpula y visera, placa metálica y bolso de cuero. Las escaleras se
-recorren caminando y el personaje no se queda pillado ni con la animación
-congelada al cambiar de planta. Pendiente validación visual en
-`reports/LATEST.md`; después, D6 (menú contextual) y LOD/fallback 8-dir de NPC.
-El informe global anterior queda en `reports/GLOBAL-2026-12-06.md`.
+**K1.5-D9 — menú contextual (D6) conectado** — el clic derecho abre un menú
+sobre el objeto o NPC bajo el cursor, dentro del alcance de interacción. Las
+ventanas ofrecen abrir/cerrar y cortinas; los NPC, hablar. Elegir una acción
+ejecuta la misma lógica que [E]/[C] (incluidas las acciones temporizadas del
+HUD). El jugador y Carlos no llevan accesorios; María bolso+correa; el policía
+gorra+visera+placa. Pendiente validación visual en `reports/LATEST.md`; después,
+el LOD/fallback 8-dir de NPC. El informe global anterior queda en
+`reports/GLOBAL-2026-12-06.md`.
 
 ---
 
@@ -38,7 +36,7 @@ El informe global anterior queda en `reports/GLOBAL-2026-12-06.md`.
 | **PerceptionSystem** | ✅ | `perception_system.gd`, `vision_component.gd`, `field_of_view.gd` | ~550 | K1.5, K1.4 108/0 | LightGrid, EdgeGrid |
 | **CharacterViewport (3D→2D)** | ✅ | `character_viewport.gd`, `character_viewport_pool.gd` | ~450 | K1.6 | — |
 | **PostProcess** | ✅ | `post_process.gd`, `post_process.gdshader` | ~240 | K1.7 | — |
-| **HUD + UI** | ✅ | `hud.gd`, `hud_theme.gd`, `moodle_panel.gd`, `health_panel.gd`, `context_menu.gd`, `action_progress.gd` | ~600 | K1.8, K1.9 | PlayerController |
+| **HUD + UI** | ✅ | `hud.gd`, `hud_theme.gd`, `moodle_panel.gd`, `health_panel.gd`, `context_menu.gd`, `action_progress.gd` | ~600 | K1.8, K1.9, K1.5 40/0 | PlayerController |
 | **PlayerController** | ✅ | `player.gd` | ~560 | T0 17/0, K1.9 | Todos arriba |
 | **NPCs + Vehículos** | ✅ | `npc.gd`, `police_npc.gd`, `vehicle.gd`, `ai_vehicle.gd`, `traffic_light.gd` | ~550 | K1.5 | CharacterViewportPool |
 | **Inventario/Items/Crafting** | ✅ | `inventory.gd`, `item_stack.gd`, `item_data.gd`, `item_database.gd`, `recipe_data.gd`, `recipe_database.gd`, `crafting_system.gd`, `loot_table.gd` | ~1000 | Phase8-9 | — |
@@ -149,11 +147,11 @@ El informe global anterior queda en `reports/GLOBAL-2026-12-06.md`.
 
 ## PRÓXIMA ACCIÓN REQUERIDA
 
-**Validación visual K1.5-D8** (ver `reports/LATEST.md`):
-- Responder 5 preguntas sí/no sobre forma humana, diferencias entre NPC,
-  tránsito de escaleras sin atasco, tamaño y animación.
-- Si todo es sí: pasar a **D6 (menú contextual)** y al **LOD/fallback 8-dir**
-  de NPC.
+**Validación visual K1.5-D9** (ver `reports/LATEST.md`):
+- Responder 5 preguntas sí/no sobre el menú contextual (clic derecho, acciones
+  de ventana y NPC, ejecución y alcance).
+- Si todo es sí: pasar al **LOD/fallback 8-dir** de NPC y al diseño definitivo
+  de personajes (aplazado por el usuario).
 - La limpieza legacy K1.3d, el scope K2 y la estrategia de arte siguen pendientes
   de las decisiones de alcance del informe global
   (`reports/GLOBAL-2026-12-06.md`).

@@ -153,8 +153,12 @@ func _transform_xform(t: Transform2D, v: Vector2) -> Vector2:
 
 
 func _on_context_action_selected(action: String, target: Node) -> void:
-	if target != null and target.has_method("interact"):
-		target.call("interact", _player, action)
+	if target == null:
+		return
+	if target.has_method("perform_context_action"):
+		target.call("perform_context_action", _player, action)
+	elif target.has_method("interact"):
+		target.call("interact", _player)
 
 
 ## Action Progress
