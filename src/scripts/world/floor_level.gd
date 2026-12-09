@@ -6,6 +6,10 @@ extends Node2D
 ## interactables per floor, while hiding floors above the player.
 
 const FLOOR_HEIGHT_PX: float = IsoConfig.LEVEL_HEIGHT_PX
+## Fracción inferior de la textura de muro que se conserva al cortar el edificio
+## oclusor. 0.25 ≈ 1 m de zócalo: deja ver el suelo, los muebles y al jugador,
+## pero el edificio sigue cerrado por las cuatro caras.
+const WALL_CUT_KEEP_FRACTION: float = 0.25
 
 @export var floor_index: int = 0
 
@@ -29,12 +33,15 @@ var _climb_footprint: Rect2i = Rect2i()
 var _floor_tint: Color = Color.WHITE
 
 var _wall_shader_mat: ShaderMaterial
+## Material propio de las piezas de arista. Comparte shader con el legacy, pero
+## usa el corte por altura (UV) en vez de la línea de pantalla del TileMapLayer.
+var _edge_wall_shader_mat: ShaderMaterial
 var _ground_shader_mat: ShaderMaterial
 var _roof_shader_mat: ShaderMaterial
 var _occlusion_mask_enabled: bool = false
 var _occlusion_footprint: Rect2i = Rect2i()
-## Línea horizontal (y de mundo) por encima de la cual se ocultan los muros del
-## edificio que tapa al jugador. Es la altura de los pies, estilo PZ.
+## Línea horizontal (y de mundo) del modo legacy: por encima de ella se ocultan
+## los muros del TileMapLayer. Las aristas usan corte por altura (UV).
 var _slice_cut_y: float = -100000.0
 var _macro_noise: FastNoiseLite
 ## Alfa original de cada mueble/puerta que participa en el fundido con máscara.
@@ -88,6 +95,9 @@ func setup_layers(tileset: TileSet, cutaway_shader: Shader) -> void:
 		_wall_shader_mat = ShaderMaterial.new()
 		_wall_shader_mat.shader = cutaway_shader
 		walls_layer.material = _wall_shader_mat
+		_edge_wall_shader_mat = _wall_shader_mat.duplicate() as ShaderMaterial
+		_edge_wall_shader_mat.set_shader_parameter("slice_height_mode", true)
+		_edge_wall_shader_mat.set_shader_parameter("slice_keep_frac", WALL_CUT_KEEP_FRACTION)
 	y_sort_root.add_child(walls_layer)
 
 	roof_layer = TileMapLayer.new()
@@ -241,7 +251,7 @@ func _apply_climb_shader_params() -> void:
 	var map_origin: Vector2 = Vector2.ZERO
 	if ground_layer != null:
 		map_origin = ground_layer.to_global(Vector2.ZERO)
-	for mat_value: Variant in [_ground_shader_mat, _wall_shader_mat, _roof_shader_mat]:
+	for mat_value: Variant in [_ground_shader_mat, _wall_shader_mat, _edge_wall_shader_mat, _roof_shader_mat]:
 		var mat: ShaderMaterial = mat_value as ShaderMaterial
 		if mat == null:
 			continue
@@ -267,8 +277,7 @@ func is_cutaway_enabled() -> bool:
 
 
 func _sync_cutaway() -> void:
-	if _wall_shader_mat != null:
-		_wall_shader_mat.set_shader_parameter("cutaway_enabled", _is_active_floor and _cutaway_enabled)
+	_set_wall_shader_param("cutaway_enabled", _is_active_floor and _cutaway_enabled)
 
 
 ## Oculta el contenido de una planta concreta (suelo, paredes, muebles).
@@ -293,15 +302,15 @@ func set_edge_collision_mode(enabled: bool) -> void:
 
 
 func update_player_cutaway(player_world_pos: Vector2, cutaway_radius: float = 280.0) -> void:
-	if _wall_shader_mat != null:
-		_wall_shader_mat.set_shader_parameter("player_world_pos", player_world_pos)
-		_wall_shader_mat.set_shader_parameter("cutaway_radius", cutaway_radius)
+	_set_wall_shader_param("player_world_pos", player_world_pos)
+	_set_wall_shader_param("cutaway_radius", cutaway_radius)
 
 
 ## Cutaway estilo Project Zomboid cuando el jugador queda detrás del edificio:
-## se oculta solo el tejado (entero, sobre su huella) y se corta el muro por
-## encima de la línea de los pies. El suelo, el mobiliario y el zócalo del muro
-## se conservan: la casa sigue viéndose como casa mientras el jugador aparece.
+## se oculta solo el tejado (entero, sobre su huella) y se corta la parte alta
+## de los muros con un plano horizontal (25 % inferior visible). El suelo, el
+## mobiliario y el zócalo se conservan: la casa sigue viéndose como casa
+## mientras el jugador aparece. `cut_y` solo lo usa el modo legacy (TileMapLayer).
 func set_occlusion_mask(enabled: bool, footprint: Rect2i = Rect2i(), cut_y: float = -100000.0) -> void:
 	var active: bool = enabled and footprint.size != Vector2i.ZERO
 	if cut_y > -99999.0:
@@ -317,8 +326,8 @@ func is_occlusion_mask_enabled() -> bool:
 	return _occlusion_mask_enabled
 
 
-## Actualiza la línea de corte mientras el jugador camina. Barato: solo escribe
-## el uniform si cambia al menos medio píxel.
+## Actualiza la línea de corte del modo legacy mientras el jugador camina.
+## Las aristas usan un plano horizontal fijo y no necesitan este uniform.
 func update_occlusion_cut(cut_y: float) -> void:
 	if not _occlusion_mask_enabled or _wall_shader_mat == null:
 		return
@@ -347,19 +356,39 @@ func _apply_occlusion_params() -> void:
 		_roof_shader_mat.set_shader_parameter("occlusion_mask_origin", roof_origin)
 		_roof_shader_mat.set_shader_parameter("occlusion_mask_half_w", IsoConfig.HALF_W)
 		_roof_shader_mat.set_shader_parameter("occlusion_mask_half_h", IsoConfig.HALF_H)
-	# Muros: corte horizontal dentro de la huella (margen de una celda porque
-	# las piezas se anclan a media celda fuera del rombo lógico).
+	# Muros: dentro de la huella (margen de una celda porque las piezas se anclan
+	# a media celda fuera del rombo lógico).
+	var wall_origin: Vector2 = Vector2.ZERO
+	if walls_layer != null:
+		wall_origin = walls_layer.to_global(walls_layer.map_to_local(Vector2i.ZERO))
+	var slice_min: Vector2 = base_min - Vector2.ONE
+	var slice_max: Vector2 = base_max + Vector2.ONE
+	# Legacy (TileMapLayer): corte por línea de pantalla; sus UV son de atlas.
 	if _wall_shader_mat != null:
-		var wall_origin: Vector2 = Vector2.ZERO
-		if walls_layer != null:
-			wall_origin = walls_layer.to_global(walls_layer.map_to_local(Vector2i.ZERO))
 		_wall_shader_mat.set_shader_parameter("slice_enabled", active)
+		_wall_shader_mat.set_shader_parameter("slice_height_mode", false)
 		_wall_shader_mat.set_shader_parameter("slice_cut_y", _slice_cut_y)
-		_wall_shader_mat.set_shader_parameter("slice_min", base_min - Vector2.ONE)
-		_wall_shader_mat.set_shader_parameter("slice_max", base_max + Vector2.ONE)
+		_wall_shader_mat.set_shader_parameter("slice_min", slice_min)
+		_wall_shader_mat.set_shader_parameter("slice_max", slice_max)
 		_wall_shader_mat.set_shader_parameter("slice_origin", wall_origin)
 		_wall_shader_mat.set_shader_parameter("slice_half_w", IsoConfig.HALF_W)
 		_wall_shader_mat.set_shader_parameter("slice_half_h", IsoConfig.HALF_H)
+	# Aristas: plano horizontal real (UV), igual en las cuatro caras.
+	if _edge_wall_shader_mat != null:
+		_edge_wall_shader_mat.set_shader_parameter("slice_enabled", active)
+		_edge_wall_shader_mat.set_shader_parameter("slice_height_mode", true)
+		_edge_wall_shader_mat.set_shader_parameter("slice_keep_frac", WALL_CUT_KEEP_FRACTION)
+		_edge_wall_shader_mat.set_shader_parameter("slice_min", slice_min)
+		_edge_wall_shader_mat.set_shader_parameter("slice_max", slice_max)
+		_edge_wall_shader_mat.set_shader_parameter("slice_origin", wall_origin)
+		_edge_wall_shader_mat.set_shader_parameter("slice_half_w", IsoConfig.HALF_W)
+		_edge_wall_shader_mat.set_shader_parameter("slice_half_h", IsoConfig.HALF_H)
+	# Puertas: su sprite es de altura completa y sobresaldría del zócalo cortado.
+	# La pieza de muro ya dibuja el hueco; al salir del corte se restaura.
+	if y_sort_root != null:
+		for child: Node in y_sort_root.get_children():
+			if child.has_method("set_occlusion_cut"):
+				child.call("set_occlusion_cut", active)
 
 
 func rebuild_room_grid(edge_grid: EdgeGrid, bounds: Rect2i = Rect2i()) -> void:
@@ -380,7 +409,16 @@ func is_interior_world_pos(world_pos: Vector2) -> bool:
 
 
 func get_wall_cutaway_material() -> ShaderMaterial:
-	return _wall_shader_mat
+	return _edge_wall_shader_mat if _edge_wall_shader_mat != null else _wall_shader_mat
+
+
+## Escribe un parámetro en los dos materiales de muro (legacy y aristas) para
+## que el cutaway interior, la escalera y la oclusión sigan sincronizados.
+func _set_wall_shader_param(param: StringName, value: Variant) -> void:
+	if _wall_shader_mat != null:
+		_wall_shader_mat.set_shader_parameter(param, value)
+	if _edge_wall_shader_mat != null and _edge_wall_shader_mat != _wall_shader_mat:
+		_edge_wall_shader_mat.set_shader_parameter(param, value)
 
 
 func set_macro_enabled(enabled: bool) -> void:

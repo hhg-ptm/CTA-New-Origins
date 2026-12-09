@@ -667,12 +667,21 @@ func _test_world_integration() -> void:
 	var roof_mat: ShaderMaterial = roof.material as ShaderMaterial
 	var bar_roof_mat: ShaderMaterial = bar_roof.material as ShaderMaterial
 	var cut_y: float = player.global_position.y + FloorManager.OCCLUSION_CUT_OFFSET
+	var legacy_wall_mat: ShaderMaterial = floor_zero.walls_layer.material as ShaderMaterial
 	_check(ground_zone.is_occluding_player(player), "Detrás de la casa la zona detecta que el edificio tapa al jugador")
 	_check(
 		cutaway_mat != null
 			and bool(cutaway_mat.get_shader_parameter("slice_enabled"))
-			and absf(float(cutaway_mat.get_shader_parameter("slice_cut_y")) - cut_y) < 1.0,
-		"Detrás de la casa los muros se cortan a la altura de los pies"
+			and bool(cutaway_mat.get_shader_parameter("slice_height_mode"))
+			and absf(float(cutaway_mat.get_shader_parameter("slice_keep_frac")) - FloorLevel.WALL_CUT_KEEP_FRACTION) < 0.001,
+		"Detrás de la casa los muros se cortan a una altura uniforme (plano horizontal)"
+	)
+	_check(
+		legacy_wall_mat != null
+			and bool(legacy_wall_mat.get_shader_parameter("slice_enabled"))
+			and not bool(legacy_wall_mat.get_shader_parameter("slice_height_mode"))
+			and absf(float(legacy_wall_mat.get_shader_parameter("slice_cut_y")) - cut_y) < 1.0,
+		"El TileMapLayer legacy conserva el corte por línea de pantalla"
 	)
 	_check(
 		roof_mat != null
@@ -690,6 +699,19 @@ func _test_world_integration() -> void:
 			and floor_zero.ground_layer.get_cell_atlas_coords(floor_cell) == floor_atlas,
 		"El suelo de la casa se conserva (no se sustituye por la calle)"
 	)
+	# La puerta es un sprite de altura completa: no debe sobresalir del zócalo.
+	var house_door: DoorInteractable = null
+	for child: Node in floor_zero.y_sort_root.get_children():
+		if child is DoorInteractable:
+			var door_cell: Vector2i = floor_zero.ground_layer.local_to_map(
+				floor_zero.ground_layer.to_local(child.global_position)
+			)
+			if door_cell == Vector2i(3, -1):
+				house_door = child
+	_check(
+		house_door != null and not house_door.get_node("Sprite2D").visible,
+		"La puerta del edificio cortado se oculta (no flota sobre el zócalo)"
+	)
 	_check(roof.modulate.a > 0.95, "El tejado conserva su modulate; la ocultación es del shader")
 	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Detrás de la casa NO se abre el recorte interior")
 	# El lateral oeste también debe cortar los muros.
@@ -701,8 +723,8 @@ func _test_world_integration() -> void:
 	_check(ground_zone.is_occluding_player(player), "También por el lateral oeste se detecta la oclusión")
 	_check(
 		bool(cutaway_mat.get_shader_parameter("slice_enabled"))
-			and absf(float(cutaway_mat.get_shader_parameter("slice_cut_y")) - (player.global_position.y + FloorManager.OCCLUSION_CUT_OFFSET)) < 1.0,
-		"El lateral oeste también corta el muro a la altura de los pies"
+			and bool(cutaway_mat.get_shader_parameter("slice_height_mode")),
+		"El lateral oeste también corta el muro con el mismo plano horizontal"
 	)
 	_check(
 		not floor_one.ground_layer.visible and roof.modulate.a > 0.95,
@@ -737,6 +759,10 @@ func _test_world_integration() -> void:
 		"Delante de la fachada vuelve el tejado y la planta alta"
 	)
 	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Delante de la fachada los muros siguen opacos")
+	_check(
+		house_door != null and house_door.get_node("Sprite2D").visible,
+		"La puerta vuelve a verse al salir del corte"
+	)
 	# Desde el este el jugador está por delante del edificio, no detrás.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(7, -3)))
 	player.velocity = Vector2.ZERO
@@ -795,7 +821,13 @@ func _test_world_integration() -> void:
 	_check(upper_walls_n_item != null and upper_walls_n_item.z_index == 0, "WallsN en planta 1 comparte z=0 dentro de YSortRoot para no tapar al jugador por delante")
 	_check(walls_n.material is ShaderMaterial and walls_w.material is ShaderMaterial, "WallsN/W reciben el shader cutaway en modo aristas")
 	var edge_sprite := walls_w.get_child(0) as CanvasItem if walls_w.get_child_count() > 0 else null
-	_check(edge_sprite != null and edge_sprite.material == floor_zero.walls_layer.material, "Cada sprite de arista comparte el cutaway de los muros legacy")
+	_check(
+		edge_sprite != null
+			and edge_sprite.material is ShaderMaterial
+			and edge_sprite.material.shader == floor_zero.walls_layer.material.shader
+			and bool(edge_sprite.material.get_shader_parameter("slice_height_mode")),
+		"Cada arista usa el mismo shader que el legacy, en modo corte por altura"
+	)
 	world.queue_free()
 	await get_tree().process_frame
 

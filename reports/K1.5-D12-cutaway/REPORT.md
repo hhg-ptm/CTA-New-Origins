@@ -2,11 +2,11 @@
 
 Fecha: 2026-12-09
 HEAD de partida: `d23d3ea` (K1.5-D11, ocultación total)
-Estado: **CASI CONSEGUIDO** (2026-12-09). El usuario aceptó la base y pidió
-dejarla así por ahora: «hay que matizarlo y mejorarlo». No se hacen más cambios
-en esta puerta hasta elegir la siguiente tarea. Matices pendientes: puertas y
-ventanas que puedan quedar flotando sobre el zócalo cortado, altura exacta del
-corte (`OCCLUSION_CUT_OFFSET = 12`) y acabado del borde del tejado.
+Estado: **SUPERADO POR K1.5-D13** (`reports/K1.5-D13-cutaway/REPORT.md`).
+El usuario aceptó la base y pidió matizarla: «hay que matizarlo y mejorarlo».
+D13 sustituye el corte por línea de pantalla por un plano horizontal real y
+oculta las puertas durante el corte. Se conserva como registro histórico; el
+corte por `slice_cut_y` sigue solo para el modo legacy.
 
 ## 1. Objetivo y decisión
 

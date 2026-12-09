@@ -67,7 +67,8 @@ func _shot(label: String, cell: Vector2i) -> void:
 	var floor_one: FloorLevel = _world.get("_floor_1") as FloorLevel
 	var roof_alpha: float = 1.0
 	var wall_slice: Variant = null
-	var wall_cut: Variant = null
+	var wall_height_mode: Variant = null
+	var wall_keep: Variant = null
 	var roof_mask: Variant = null
 	var roof_visible: Variant = null
 	var roof_mat: ShaderMaterial = null
@@ -77,7 +78,8 @@ func _shot(label: String, cell: Vector2i) -> void:
 	var wall_mat: ShaderMaterial = _floor_zero.get_wall_cutaway_material()
 	if wall_mat != null:
 		wall_slice = wall_mat.get_shader_parameter("slice_enabled")
-		wall_cut = wall_mat.get_shader_parameter("slice_cut_y")
+		wall_height_mode = wall_mat.get_shader_parameter("slice_height_mode")
+		wall_keep = wall_mat.get_shader_parameter("slice_keep_frac")
 	if roof_mat != null:
 		roof_mask = roof_mat.get_shader_parameter("occlusion_mask_enabled")
 		roof_visible = roof_mat.get_shader_parameter("occlusion_visible")
@@ -88,9 +90,9 @@ func _shot(label: String, cell: Vector2i) -> void:
 	var cam_node: Camera2D = get_viewport().get_camera_2d()
 	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * _player.global_position
 	var cam_center: Vector2 = cam_node.get_screen_center_position() if cam_node != null else Vector2.ZERO
-	print("[OcclusionProbe] %s cell=%s actual=%s pos=%s screen=%s cam_center=%s zones=%s roof_a=%.2f slice(wall=%s cut=%s) roof_mask=%s/%s upper_floor_visible=%s" % [
+	print("[OcclusionProbe] %s cell=%s actual=%s pos=%s screen=%s cam_center=%s zones=%s roof_a=%.2f slice(wall=%s height_mode=%s keep=%s) roof_mask=%s/%s upper_floor_visible=%s" % [
 		label, str(cell), str(actual_cell), str(_player.global_position), str(screen_pos), str(cam_center),
-		str(report), roof_alpha, str(wall_slice), str(wall_cut),
+		str(report), roof_alpha, str(wall_slice), str(wall_height_mode), str(wall_keep),
 		str(roof_mask), str(roof_visible), str(upper_visible),
 	])
 	var img: Image = get_viewport().get_texture().get_image()

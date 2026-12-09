@@ -21,8 +21,8 @@ var _is_player_indoors: bool = false
 ## cutaway estilo Project Zomboid: tejado fuera, plantas superiores ocultas y
 ## muros cortados por encima de la línea de los pies; suelo y muebles se quedan.
 var _occluding_zone: InteriorZone = null
-## Píxeles por debajo de los pies del jugador donde se corta el muro oclusor.
-## Deja un zócalo visible del muro inmediatamente posterior sin tapar al jugador.
+## Píxeles por debajo de los pies del jugador donde corta el modo legacy
+## (TileMapLayer). Las piezas de arista usan un plano horizontal fijo.
 const OCCLUSION_CUT_OFFSET: float = 12.0
 ## Plantas que participan en el tránsito de la escalera (-1 si no hay ninguna).
 ## `_climb_target` es la que entra; `_climb_source` la que sale.
@@ -339,15 +339,15 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 		level.set_floor_hidden(hidden)
 		# Recorte interior: solo dentro del edificio ocupado y en la planta activa
 		level.set_cutaway_enabled(occupied != null and level.floor_index == _active_floor)
-		# Cutaway desde fuera: el tejado desaparece y los muros se cortan por
-		# encima de la línea de los pies; el suelo y el mobiliario se conservan.
+		# Cutaway desde fuera: el tejado desaparece y los muros se cortan con un
+		# plano horizontal; el suelo y el mobiliario se conservan.
 		if occluding_here:
 			level.set_occlusion_mask(true, occluding.footprint, _occlusion_cut_y())
 		else:
 			level.set_occlusion_mask(false)
 
 
-## Altura de mundo del corte de muros: los pies del jugador algo más abajo para
+## Altura de mundo del corte legacy: los pies del jugador algo más abajo para
 ## que el zócalo del muro no le tape el calzado.
 func _occlusion_cut_y() -> float:
 	if _player == null:

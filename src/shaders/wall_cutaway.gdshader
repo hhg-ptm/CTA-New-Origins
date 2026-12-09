@@ -26,11 +26,16 @@ uniform vec2 occlusion_mask_origin = vec2(0.0, 0.0);
 uniform float occlusion_mask_half_w = 64.0;
 uniform float occlusion_mask_half_h = 32.0;
 
-// Corte horizontal estilo Project Zomboid: dentro de la huella del edificio
-// que tapa al jugador se elimina solo la parte del muro que queda por encima
-// de la línea de los pies. Se conservan el zócalo del muro, el suelo y los
-// muebles, así que la casa sigue leyéndose como casa.
+// Corte estilo Project Zomboid: dentro de la huella del edificio que tapa al
+// jugador se elimina la parte alta del muro y se conserva la baja. Dos modos:
+//  - slice_height_mode = true  -> corta por altura real del muro (UV), igual
+//    para las cuatro caras, como un plano horizontal a ~1 m del suelo. Es el
+//    modo de las piezas de arista (Polygon2D con UV 0..1).
+//  - slice_height_mode = false -> corte por línea de pantalla (compatibilidad
+//    con el TileMapLayer legacy, cuyas UV son de atlas y no 0..1).
 uniform bool slice_enabled = false;
+uniform bool slice_height_mode = true;
+uniform float slice_keep_frac : hint_range(0.0, 1.0) = 0.25;
 uniform float slice_cut_y = -100000.0;
 uniform vec2 slice_min = vec2(-10000.0, -10000.0);
 uniform vec2 slice_max = vec2(10000.0, 10000.0);
@@ -91,8 +96,8 @@ void fragment() {
 		tex_color.a *= mix(1.0, occlusion_visible, max(inside, inside_base));
 	}
 
-	// --- Corte horizontal del muro (jugador detrás): solo lo que tapa ---
-	if (slice_enabled && tex_color.a > 0.01 && v_world_pos.y < slice_cut_y) {
+	// --- Corte de muros (jugador detrás): solo lo que tapa ---
+	if (slice_enabled && tex_color.a > 0.01) {
 		vec2 sp = v_world_pos - slice_origin;
 		vec2 stile = vec2(
 			(sp.x / slice_half_w + sp.y / slice_half_h) * 0.5,
@@ -112,7 +117,19 @@ void fragment() {
 		vec2 scell_base = floor(stile_base + 0.5);
 		float sinside_base = step(slice_min.x, scell_base.x) * (1.0 - step(slice_max.x, scell_base.x))
 			* step(slice_min.y, scell_base.y) * (1.0 - step(slice_max.y, scell_base.y));
-		tex_color.a *= 1.0 - max(sinside, sinside_base);
+		if (slice_height_mode) {
+			// Plano horizontal: cada cara conserva el mismo porcentaje inferior
+			// de su altura, esté donde esté. Así el edificio sigue cerrado por
+			// las cuatro caras y no se borran las paredes lejanas.
+			// Se decide por la base de la pieza: un muro ajeno cuyo tramo alto
+			// invada la huella no debe cortarse.
+			float keep = step(1.0 - slice_keep_frac, UV.y);
+			tex_color.a *= mix(1.0, keep, sinside_base);
+		} else {
+			// Compatibilidad legacy: línea horizontal de pantalla.
+			float cut = 1.0 - step(slice_cut_y, v_world_pos.y);
+			tex_color.a *= 1.0 - max(sinside, sinside_base) * cut;
+		}
 	}
 
 	// --- Climb transition (transición escalera) ---

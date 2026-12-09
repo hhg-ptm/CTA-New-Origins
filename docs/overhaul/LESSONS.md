@@ -128,3 +128,11 @@
 - La cámara tiene `position_smoothing_enabled`; en sondas con teletransporte hay que llamar a `reset_smoothing()` o las capturas salen a medio encuadrar y parece que el jugador no está donde se pidió.
 - El corte sigue al jugador cada frame con un único uniform `slice_cut_y`; no se recompila el material ni se recalcula la huella, así que el coste es despreciable (sonda: 53–58 FPS delante y detrás).
 - En headless, `ViewportTexture` no admite `update()` ni hace falta: los NPC omiten el viewport. El guarda debe limitarse a configurar tamaño/modo y salir, sin tocar la textura.
+
+## Cutaway con plano horizontal real (K1.5-D13)
+- Cortar por una línea de pantalla (`v_world_pos.y < slice_cut_y`) **no** es un corte por altura: las paredes del fondo están más arriba en pantalla, así que todo su alto queda por encima de la línea y desaparecen. La casa se veía como una caja de dos paredes. Hay que cortar por la **altura real** del muro.
+- En las piezas de arista (`Polygon2D` con UV 0..1) basta `UV.y >= 1.0 - keep_frac`: conserva el mismo porcentaje inferior en las cuatro caras, como un plano horizontal a ~1 m. `slice_keep_frac = 0.25` da un zócalo de ~56 px y deja ver suelo, muebles y jugador.
+- En el `TileMapLayer` legacy la UV es de atlas y no 0..1: no sirve el corte por UV. Hay que mantener un material duplicado con el modo de línea de pantalla (`slice_height_mode = false`) para no romper la tecla 7.
+- Al duplicar un `ShaderMaterial`, los uniforms dejan de estar sincronizados: hay que escribir todos los parámetros (cutaway interior, escalera, jugador, oclusión) en ambos materiales con un helper. Solo los parámetros propios del modo de corte pueden diferir.
+- Los sprites de `DoorInteractable`/`WindowInteractable` no pasan por el shader de muro. La puerta mide ~96 px y el zócalo cortado ~56 px: sobresale y parece flotar. Se oculta su `Sprite2D` durante el corte; la pieza de muro ya dibuja el hueco. Las ventanas caben en el zócalo y se dejan visibles.
+- La decisión de cortar un muro debe tomarse por la **base de la pieza** (`v_piece_base`), no por la celda del píxel: si no, se cortan tramos altos de muros de edificios vecinos que invaden la huella.

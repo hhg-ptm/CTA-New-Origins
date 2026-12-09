@@ -79,3 +79,9 @@ func perform_context_action(actor: Node2D, action: String) -> void:
 
 func set_floor_active(_active: bool) -> void:
 	pass
+
+
+## La oclusión corta los muros por altura; las puertas son sprites de altura
+## completa y sobresaldrían del zócalo, así que se ocultan durante el corte.
+func set_occlusion_cut(_active: bool) -> void:
+	pass

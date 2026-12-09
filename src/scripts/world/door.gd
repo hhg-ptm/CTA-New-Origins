@@ -69,6 +69,14 @@ func set_edge_collision_mode(enabled: bool) -> void:
 		_blocker_shape.set_deferred("disabled", enabled or is_open or not _floor_is_active)
 
 
+## El edificio que tapa al jugador se corta por altura. Las puertas son sprites
+## de altura completa que sobresaldrían del zócalo cortado, así que se ocultan
+## mientras dura el corte. La pieza de muro conserva su hueco de puerta.
+func set_occlusion_cut(active: bool) -> void:
+	if _sprite != null:
+		_sprite.visible = not active
+
+
 func _apply_visual_and_physics() -> void:
 	if _sprite != null:
 		_sprite.frame = 1 if is_open else 0

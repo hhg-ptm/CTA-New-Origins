@@ -2,27 +2,27 @@
 
 ## Tarea actual
 
-**K1.5-D12 — Cutaway de edificios estilo Project Zomboid** —
-**CASI CONSEGUIDO (2026-12-09), pendiente de matizar y mejorar.** El usuario dio
-por buena la base («déjalo así por ahora… hay que matizarlo y mejorarlo») y pidió
-cerrar la puerta sin más cambios hasta decidir la siguiente tarea.
+**K1.5-D13 — Cutaway con plano horizontal real** — implementado el 2026-12-09,
+pendiente de validación visual del usuario. Matiza D12 (que quedó «casi
+conseguido»): al quedar detrás de una casa o del bar se ocultan el **tejado** y
+las **plantas superiores** del edificio oclusor, y los muros se cortan con un
+**plano horizontal real** (se conserva el 25 % inferior de la textura,
+`WALL_CUT_KEEP_FRACTION = 0.25`), no con una línea de pantalla. Así las cuatro
+caras conservan su zócalo y la casa se lee como habitación en corte; antes las
+paredes del fondo desaparecían enteras. Las **puertas** ocultan su sprite
+mientras dura el corte (su sprite de altura completa flotaba sobre el zócalo);
+las ventanas se mantienen porque caben en él. Las piezas de arista usan un
+material propio en modo altura (UV) y el `TileMapLayer` legacy conserva el corte
+por línea de pantalla (tecla 7 intacta); ambos comparten shader y parámetros.
 
-Sustituye a K1.5-D11 (la casa desaparecía entera y solo se veía suelo), rechazado
-por el usuario. Ahora, al quedar detrás de una casa o del bar, se oculta el
-**tejado** y las **plantas superiores** del edificio oclusor, y los **muros se
-cortan** por encima de la línea de los pies del jugador (uniform `slice_cut_y`).
-Se conservan el suelo, el mobiliario y el zócalo de los muros: la casa sigue
-viéndose como casa y el jugador aparece detrás. El corte es duro, sin fundido.
-Clave técnica: las piezas de muro se extruyen hacia arriba, así que sus píxeles
-altos caen fuera de la huella; el shader comprueba también `v_piece_base`.
+Evidencia: V3-R12 ampliado (**137/0** en K1.4), K1.5 **44/0**,
+`tools/verify.ps1` **ALL PASS**, 0 `SCRIPT ERROR` en 27 runners. Sonda: detrás
+norte/oeste `slice=true`, `height_mode=true`, `keep=0.25`, tejado `0.0`, planta
+alta oculta; delante/noreste/dentro sin corte. FPS 57–58. Informe:
+`reports/K1.5-D13-cutaway/REPORT.md`.
 
-Evidencia: bloque V3-R12 reescrito (**134/0** en K1.4), K1.5 **44/0**,
-`tools/verify.ps1` **ALL PASS**, 0 `SCRIPT ERROR` en 27 runners. Informe:
-`reports/K1.5-D12-cutaway/REPORT.md`.
-
-Matices pendientes para una futura D13: puertas/ventanas que puedan quedar
-flotando sobre el zócalo cortado, altura exacta del corte
-(`OCCLUSION_CUT_OFFSET = 12`) y acabado del borde del tejado.
+No verificado: input físico real, sensación de lag caminando y puertas de otros
+edificios pegadas al muro. Si la validación pide más matices, se abre D14.
 
 ---
 
@@ -39,14 +39,14 @@ flotando sobre el zócalo cortado, altura exacta del corte
 | Módulo | Estado | Archivos principales | Lines | Tests | Dependencias |
 |--------|--------|---------------------|-------|-------|--------------|
 | **Core isométrico** | ✅ | `iso_math.gd`, `iso_config.gd`, `iso_tileset_factory.gd` | ~400 | K1.3a-ter 53/0 | — |
-| **EdgeGrid + RoomGrid** | ✅ | `edge_grid.gd`, `room_grid.gd`, `edge_pathfinder.gd` | ~650 | K1.3b 25/0, K1.3c 66/0, K1.4 134/0 | Core |
+| **EdgeGrid + RoomGrid** | ✅ | `edge_grid.gd`, `room_grid.gd`, `edge_pathfinder.gd` | ~650 | K1.3b 25/0, K1.3c 66/0, K1.4 137/0 | Core |
 | **Muros/aristas (render)** | ✅ | `wall_texture_factory.gd`, `wall_edge_renderer.gd`, `ground_texture_factory.gd` | ~600 | K1.3b 25/0 | EdgeGrid |
 | **Colisión aristas** | ✅ | `edge_collision_layer.gd` | ~130 | K1.3c 66/0 | EdgeGrid |
-| **FloorManager** | ✅ | `floor_manager.gd`, `floor_level.gd` | ~800 | K1.4 134/0 | RoomGrid, EdgeGrid |
-| **Escaleras/transiciones** | ✅ | `stairs.gd` | ~350 | K1.4 134/0 | FloorManager |
+| **FloorManager** | ✅ | `floor_manager.gd`, `floor_level.gd` | ~800 | K1.4 137/0 | RoomGrid, EdgeGrid |
+| **Escaleras/transiciones** | ✅ | `stairs.gd` | ~350 | K1.4 137/0 | FloorManager |
 | **Interiores/ChunkStreamer** | ✅ | `interior_zone.gd`, `interior_generator.gd`, `chunk_streamer.gd`, `legacy_wall_adapter.gd` | ~700 | K1.3e 14/0 | EdgeGrid, RoomGrid |
 | **LightGrid + DayNight** | ✅ | `light_renderer.gd`, `light_grid.gd`, `day_night_cycle.gd` | ~550 | K1.5 | EdgeGrid |
-| **PerceptionSystem** | ✅ | `perception_system.gd`, `vision_component.gd`, `field_of_view.gd` | ~550 | K1.5, K1.4 134/0 | LightGrid, EdgeGrid |
+| **PerceptionSystem** | ✅ | `perception_system.gd`, `vision_component.gd`, `field_of_view.gd` | ~550 | K1.5, K1.4 137/0 | LightGrid, EdgeGrid |
 | **CharacterViewport (3D→2D)** | ✅ | `character_viewport.gd`, `character_viewport_pool.gd` | ~450 | K1.6 | — |
 | **PostProcess** | ✅ | `post_process.gd`, `post_process.gdshader` | ~240 | K1.7 | — |
 | **HUD + UI** | ✅ | `hud.gd`, `hud_theme.gd`, `moodle_panel.gd`, `health_panel.gd`, `context_menu.gd`, `action_progress.gd` | ~600 | K1.8, K1.9, K1.5 40/0 | PlayerController |
@@ -68,7 +68,7 @@ flotando sobre el zócalo cortado, altura exacta del corte
 
 | Componente | Qué borrar | Condición | Estimación |
 |------------|------------|-----------|------------|
-| `FloorLevel.walls_layer` | TileMapLayer legacy + colisión | V3 aprobada + tests K1.4 134/0 | 1 sesión |
+| `FloorLevel.walls_layer` | TileMapLayer legacy + colisión | V3 aprobada + tests K1.4 137/0 | 1 sesión |
 | `FloorLevel` legacy draw | `walls_layer.visible = not enabled` en `set_edge_walls_enabled` | V3 aprobada | 0.5 sesión |
 | `DoorInteractable`/`WindowInteractable` legacy colliders | `_blocker_shape` (StaticBody2D) legacy | V3 aprobada + EdgeCollisionLayer cubre todo | 0.5 sesión |
 | `test_world.gd` modo legacy | `KEY_7` toggle, `set_edge_walls_enabled`, `_wall_edge_renderers`, `_edge_collision_layers`, `_edge_pathfinders` arrays | V3 aprobada | 1 sesión |
@@ -148,10 +148,9 @@ flotando sobre el zócalo cortado, altura exacta del corte
 ## DECISIONES Y RIESGOS CLAVE
 
 1. **No borrar legacy K1.3d** hasta aprobación explícita V3 (puerta visual). Interruptor `KEY_7` queda.
-2. **Occlusion cutaway (K1.4-V3-R12) CASI CONSEGUIDO** — cutaway duro estilo
-   Project Zomboid (D12): tejado y plantas superiores fuera, muros cortados a la
-   altura de los pies, suelo y mobiliario conservados. Pendiente de matizar en
-   una D13 (puertas/ventanas en el corte, altura del corte, borde del tejado).
+2. **Occlusion cutaway (K1.4-V3-R12) IMPLEMENTADO, pendiente de validación** —
+   D13 usa un plano horizontal real (25 % inferior del muro) y oculta las
+   puertas durante el corte. D12 queda como antecedente («casi conseguido»).
 3. **CharacterViewport pool** con LOD real: NPC lejos (>680 px) usan sprites
    8-dir pre-renderizados y devuelven el viewport; cerca (<560 px) vuelven al
    render 3D en vivo. `SPRITE_SCALE=0.85` (~102 px) con pies anclados.
@@ -163,18 +162,11 @@ flotando sobre el zócalo cortado, altura exacta del corte
 
 ## PRÓXIMA ACCIÓN REQUERIDA
 
-**K1.5-D12 cerrado como «casi conseguido»** (2026-12-09) por decisión del
-usuario. No se toca más hasta elegir la siguiente tarea.
-
-Opciones, en orden recomendado:
-
-1. **K1.5-D13 — Matizar el cutaway** (1-2 sesiones): ocultar o recortar
-   puertas/ventanas dentro de la huella, afinar `OCCLUSION_CUT_OFFSET` y el borde
-   del tejado, revisar el corte con el jugador pegado al muro. Cierra del todo
-   la deuda visual abierta.
-2. **K2.1 — CrimeManager + Economy** con el kit de arte Blender en paralelo:
-   siguiente fase del roadmap (`reports/GLOBAL-2026-12-06.md`), pero requiere que
-   el usuario elija scope MVP o completo.
-3. **Diseño definitivo de personajes**, aplazado expresamente por el usuario.
+**Validación visual K1.5-D13** (ver `reports/LATEST.md`): responder 5 preguntas
+sí/no sobre el cutaway con plano horizontal real (casa cerrada por cuatro
+paredes bajas, jugador visible, puerta sin flotar, laterales y bar, fluidez).
+Si las cinco son «sí», el cutaway queda cerrado y el siguiente bloque es el
+**diseño definitivo de personajes** (aplazado) o **K2.1**, según elija el
+usuario. Si pide más matices, se abre D14 sin tocar nada más.
 
 La limpieza legacy K1.3d sigue condicionada a aprobación explícita de V3.
