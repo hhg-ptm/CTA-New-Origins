@@ -14,6 +14,15 @@ uniform vec2 climb_map_origin = vec2(0.0, 0.0);
 uniform float climb_half_w = 64.0;
 uniform float climb_half_h = 32.0;
 
+// Agujero de oclusión en espacio de pantalla: los techos de plantas superiores
+// se abren alrededor del jugador cuando un edificio lo tapa desde fuera.
+uniform bool occlusion_hole_enabled = false;
+uniform float occlusion_hole_strength : hint_range(0.0, 1.0) = 0.0;
+uniform vec2 occlusion_hole_center = vec2(0.5, 0.5);
+uniform float occlusion_hole_radius = 0.18;
+uniform float occlusion_hole_aspect = 1.777;
+uniform float occlusion_hole_near_alpha = 0.04;
+
 varying vec2 world_pos;
 
 void vertex() {
@@ -37,6 +46,11 @@ void fragment() {
 		col.a *= mix(1.0, climb_reveal, inside);
 	} else {
 		col.a *= climb_reveal;
+	}
+	if (occlusion_hole_enabled && occlusion_hole_strength > 0.001) {
+		vec2 delta = (SCREEN_UV - occlusion_hole_center) * vec2(occlusion_hole_aspect, 1.0);
+		float hole = 1.0 - smoothstep(occlusion_hole_radius * 0.55, occlusion_hole_radius, length(delta));
+		col.a *= mix(1.0, occlusion_hole_near_alpha, hole * occlusion_hole_strength);
 	}
 	COLOR = col;
 }

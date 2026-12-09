@@ -255,7 +255,7 @@ func _queue_room_grid_refresh() -> void:
 	call_deferred("_rebuild_room_grids")
 
 
-func _on_edge_grid_room_data_changed(_cell: Vector2i, _floor_index: int, _mask: int) -> void:
+func _on_edge_grid_room_data_changed(_cell: Vector2i, _floor_index: int) -> void:
 	_queue_room_grid_refresh()
 
 

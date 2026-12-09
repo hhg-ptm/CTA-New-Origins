@@ -17,6 +17,11 @@ var _active_floor: int = 0
 var _player: PlayerController
 var _cutaway_signature: int = -2147483648
 var _is_player_indoors: bool = false
+## Edificio que tapa al jugador desde fuera. Mientras exista, muros/tejados se
+## abren en pantalla alrededor del personaje (agujero de oclusión).
+var _occluding_zone: InteriorZone = null
+var _occlusion_hole_strength: float = 0.0
+var _occlusion_hole_active: bool = false
 ## Plantas que participan en el tránsito de la escalera (-1 si no hay ninguna).
 ## `_climb_target` es la que entra; `_climb_source` la que sale.
 var _climb_target: int = -1
@@ -67,6 +72,7 @@ func _process(_delta: float) -> void:
 		var active_level: FloorLevel = _floors[_active_floor]
 		var radius: float = 280.0 if _is_player_indoors else 145.0
 		active_level.update_player_cutaway(_player.global_position, radius)
+	_update_occlusion_hole(_delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -300,6 +306,7 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 		return
 	_cutaway_signature = signature
 	_is_player_indoors = (occupied != null)
+	_occluding_zone = occluding
 	for idx: int in _floors.keys():
 		var level: FloorLevel = _floors[idx]
 		var hidden: bool = false
@@ -312,30 +319,49 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 		level.set_floor_hidden(hidden)
 		# Recorte interior: solo dentro del edificio ocupado y en la planta activa
 		level.set_cutaway_enabled(occupied != null and level.floor_index == _active_floor)
-		# Recorte de oclusión (estilo PZ): cuando un edificio tapa al jugador desde
-		# fuera, funde sus paredes traseras y tejado. Solo en las plantas del edificio.
-		if occluding != null and level.floor_index >= occluding.floor_index:
-			level.set_occlusion_cutaway(true, occluding.footprint)
-			# Tejado: también fundir si es el tejado de este edificio
-			if level.roof_layer != null and level.roof_layer.material != null:
-				var roof_mat: ShaderMaterial = level.roof_layer.material as ShaderMaterial
-				if roof_mat != null:
-					var map_origin: Vector2 = level.ground_layer.to_global(Vector2.ZERO)
-					var min_corner: Vector2 = Vector2(occluding.footprint.position)
-					var max_corner: Vector2 = Vector2(occluding.footprint.end)
-					roof_mat.set_shader_parameter("occlusion_cutaway_enabled", true)
-					roof_mat.set_shader_parameter("occlusion_min", min_corner)
-					roof_mat.set_shader_parameter("occlusion_max", max_corner)
-					roof_mat.set_shader_parameter("occlusion_map_origin", map_origin)
-					roof_mat.set_shader_parameter("occlusion_half_w", IsoConfig.HALF_W)
-					roof_mat.set_shader_parameter("occlusion_half_h", IsoConfig.HALF_H)
-					roof_mat.set_shader_parameter("occlusion_near_alpha", 0.10)
-		else:
+		# Oclusión desde fuera: las plantas del edificio que tapa al jugador abren
+		# un agujero alrededor de su posición. El suelo (techo de la planta de
+		# abajo) solo se abre en las plantas superiores a la activa.
+		if occluding != null:
+			_occlusion_hole_active = true
+			var participates: bool = level.floor_index >= occluding.floor_index
+			var include_ground: bool = participates and level.floor_index > _active_floor
+			level.set_occlusion_cutaway(participates, occluding.footprint, include_ground)
+		elif not _occlusion_hole_active:
 			level.set_occlusion_cutaway(false)
-			if level.roof_layer != null and level.roof_layer.material != null:
-				var roof_mat: ShaderMaterial = level.roof_layer.material as ShaderMaterial
-				if roof_mat != null:
-					roof_mat.set_shader_parameter("occlusion_cutaway_enabled", false)
+
+
+## Avanza el agujero de oclusión y lo recoloca cada frame en la posición de
+## pantalla del jugador. Al desaparecer el edificio oclusor se cierra con un
+## fundido corto en lugar de cortar en seco.
+func _update_occlusion_hole(delta: float) -> void:
+	var target: float = 1.0 if _occluding_zone != null else 0.0
+	_occlusion_hole_strength = move_toward(_occlusion_hole_strength, target, delta * 6.0)
+	if not _occlusion_hole_active:
+		return
+	if _occlusion_hole_strength <= 0.001 and _occluding_zone == null:
+		_occlusion_hole_active = false
+		for idx: int in _floors.keys():
+			(_floors[idx] as FloorLevel).set_occlusion_cutaway(false)
+		return
+	if _player == null:
+		return
+	var viewport: Viewport = get_viewport()
+	var view_size: Vector2 = viewport.get_visible_rect().size
+	if view_size.y <= 0.0:
+		return
+	# Centro del agujero en el pecho del jugador (el sprite sube desde sus pies),
+	# en UV de pantalla para que funcione con cualquier resolución. El radio se
+	# escala con el zoom de la cámara para que el personaje siga cabiendo dentro.
+	var screen_scale: float = maxf(absf(viewport.get_canvas_transform().get_scale().x), 0.01)
+	var screen_pos: Vector2 = _player.get_global_transform_with_canvas().origin
+	var center: Vector2 = screen_pos / view_size - Vector2(0.0, 46.0 * screen_scale / view_size.y)
+	var aspect: float = view_size.x / view_size.y
+	var radius: float = 0.20 * screen_scale
+	for idx: int in _floors.keys():
+		(_floors[idx] as FloorLevel).apply_occlusion_hole(
+			_occlusion_hole_strength, center, radius, aspect
+		)
 
 
 ## ¿El edificio ocupado tiene contenido en esta planta superior? Se comprueba

@@ -110,3 +110,11 @@
 - Para el LOD 8-dir de NPC: pre-renderizar los fotogramas necesarios (3 estados × 8 direcciones × 4 fotogramas en walk/run) solo cuando el personaje ya está lejos, copiar las `ImageTexture` al NPC y limpiar las del viewport antes de devolverlo al pool. La histéresis (p. ej. 560 px para volver a vivo y 680 px para pasar a fallback) evita el parpadeo al cruzar el umbral.
 - Un fallback de una sola pose por estado se ve como deslizamiento con la pierna fija. Hay que muestrear el ciclo con `AnimationPlayer.seek(t, true)` y guardar varios fotogramas por dirección; para reproducirlos, avanzar el índice con `get_physics_process_delta_time()` y la duración real de la animación dividida entre fotogramas.
 - `move_and_slide()` usa el delta de física real. Saltarse llamadas para «optimizar» NPC lejanos (p. ej. 2 de cada 3 frames) los deja a un tercio de velocidad: efecto cámara lenta. Para LOD de simulación hay que compensar velocidad y delta con `move_and_collide(velocity * delta * n)` o, mejor con pocos NPC, simular todos los frames.
+
+## Oclusión por agujero de pantalla (K1.5-D11)
+- La silueta x-ray de R12 se retiró: enseñaba al jugador pero no lo que había a su alrededor. La solución aceptada es un agujero suave en `SCREEN_UV` alrededor del pecho del jugador, aplicado a muros, tejado y al suelo de la planta superior; la casa sigue opaca y no se revela el interior entero.
+- El suelo solo debe agujerearse en plantas superiores a la activa; si participa el suelo de la planta del jugador se abre la calle por la que camina.
+- El centro del agujero va en UV (`get_global_transform_with_canvas().origin / view_rect_size`) y el radio debe escalar con `get_canvas_transform().get_scale()`; si no, a zoom 0.5× el agujero tapa media casa o a 2× deja al personaje fuera del recorte.
+- Un material de tejado propio (`_roof_shader_mat`) es necesario para aplicar los mismos uniforms que a muros; el tejado no comparte material con el suelo.
+- El recorte antiguo por huella no fundía nada porque las piezas de muro usan `v_piece_base` desplazado media celda fuera de la huella. Antes de culpar al shader, comprobar el espacio de coordenadas de la máscara.
+- En headless, `ViewportTexture` no admite `update()` ni hace falta: los NPC omiten el viewport. El guarda debe limitarse a configurar tamaño/modo y salir, sin tocar la textura.

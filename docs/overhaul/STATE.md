@@ -2,14 +2,14 @@
 
 ## Tarea actual
 
-**K1.5-D10 — LOD/fallback 8-dir de NPC** — los NPC cercanos usan el viewport
-3D en vivo; al alejarse más de 680 px cambian a sprites 8-dir pre-renderizados
-(8 fotogramas por dirección en walk, con la zancada real) y devuelven el
-viewport al pool; al acercarse por debajo de 560 px lo recuperan (histéresis).
-La simulación corre a 60 fps también de lejos (se eliminó el salto de frames que
-los dejaba a un tercio de velocidad). Corregido de paso el guarda headless del
-proyecto (`OS.has_feature("headless")` era falso en 4.7.2 con `--headless`).
-Jugador y Carlos sin accesorios; María bolso+correa; policía gorra+visera+placa.
+**K1.5-D11 — Oclusión de edificios** — cuando el jugador queda tapado por una
+casa o el bar desde fuera, muros, tejado y el suelo de la planta superior abren
+un agujero suave en espacio de pantalla alrededor del personaje; la casa sigue
+opaca y se ve a la vez al jugador y su entorno. El suelo solo participa en
+plantas superiores y el interior conserva su cutaway. Centro en UV y radio
+escalado con el zoom. El bloque V3-R12 se reescribió para probar el agujero
+(132/0 en K1.4). También se corrigieron dos errores colaterales de tests
+(guarda headless de CharacterViewport y firma de `edge_structure_changed`).
 Pendiente validación visual en `reports/LATEST.md`; después queda el diseño
 definitivo de personajes, aplazado por el usuario. El informe global anterior
 queda en `reports/GLOBAL-2026-12-06.md`.
@@ -29,14 +29,14 @@ queda en `reports/GLOBAL-2026-12-06.md`.
 | Módulo | Estado | Archivos principales | Lines | Tests | Dependencias |
 |--------|--------|---------------------|-------|-------|--------------|
 | **Core isométrico** | ✅ | `iso_math.gd`, `iso_config.gd`, `iso_tileset_factory.gd` | ~400 | K1.3a-ter 53/0 | — |
-| **EdgeGrid + RoomGrid** | ✅ | `edge_grid.gd`, `room_grid.gd`, `edge_pathfinder.gd` | ~650 | K1.3b 25/0, K1.3c 66/0, K1.4 108/0 | Core |
+| **EdgeGrid + RoomGrid** | ✅ | `edge_grid.gd`, `room_grid.gd`, `edge_pathfinder.gd` | ~650 | K1.3b 25/0, K1.3c 66/0, K1.4 132/0 | Core |
 | **Muros/aristas (render)** | ✅ | `wall_texture_factory.gd`, `wall_edge_renderer.gd`, `ground_texture_factory.gd` | ~600 | K1.3b 25/0 | EdgeGrid |
 | **Colisión aristas** | ✅ | `edge_collision_layer.gd` | ~130 | K1.3c 66/0 | EdgeGrid |
-| **FloorManager** | ✅ | `floor_manager.gd`, `floor_level.gd` | ~800 | K1.4 108/0 | RoomGrid, EdgeGrid |
-| **Escaleras/transiciones** | ✅ | `stairs.gd` | ~350 | K1.4 108/0 | FloorManager |
+| **FloorManager** | ✅ | `floor_manager.gd`, `floor_level.gd` | ~800 | K1.4 132/0 | RoomGrid, EdgeGrid |
+| **Escaleras/transiciones** | ✅ | `stairs.gd` | ~350 | K1.4 132/0 | FloorManager |
 | **Interiores/ChunkStreamer** | ✅ | `interior_zone.gd`, `interior_generator.gd`, `chunk_streamer.gd`, `legacy_wall_adapter.gd` | ~700 | K1.3e 14/0 | EdgeGrid, RoomGrid |
 | **LightGrid + DayNight** | ✅ | `light_renderer.gd`, `light_grid.gd`, `day_night_cycle.gd` | ~550 | K1.5 | EdgeGrid |
-| **PerceptionSystem** | ✅ | `perception_system.gd`, `vision_component.gd`, `field_of_view.gd` | ~550 | K1.5, K1.4 108/0 | LightGrid, EdgeGrid |
+| **PerceptionSystem** | ✅ | `perception_system.gd`, `vision_component.gd`, `field_of_view.gd` | ~550 | K1.5, K1.4 132/0 | LightGrid, EdgeGrid |
 | **CharacterViewport (3D→2D)** | ✅ | `character_viewport.gd`, `character_viewport_pool.gd` | ~450 | K1.6 | — |
 | **PostProcess** | ✅ | `post_process.gd`, `post_process.gdshader` | ~240 | K1.7 | — |
 | **HUD + UI** | ✅ | `hud.gd`, `hud_theme.gd`, `moodle_panel.gd`, `health_panel.gd`, `context_menu.gd`, `action_progress.gd` | ~600 | K1.8, K1.9, K1.5 40/0 | PlayerController |
@@ -58,7 +58,7 @@ queda en `reports/GLOBAL-2026-12-06.md`.
 
 | Componente | Qué borrar | Condición | Estimación |
 |------------|------------|-----------|------------|
-| `FloorLevel.walls_layer` | TileMapLayer legacy + colisión | V3 aprobada + tests K1.4 108/0 | 1 sesión |
+| `FloorLevel.walls_layer` | TileMapLayer legacy + colisión | V3 aprobada + tests K1.4 132/0 | 1 sesión |
 | `FloorLevel` legacy draw | `walls_layer.visible = not enabled` en `set_edge_walls_enabled` | V3 aprobada | 0.5 sesión |
 | `DoorInteractable`/`WindowInteractable` legacy colliders | `_blocker_shape` (StaticBody2D) legacy | V3 aprobada + EdgeCollisionLayer cubre todo | 0.5 sesión |
 | `test_world.gd` modo legacy | `KEY_7` toggle, `set_edge_walls_enabled`, `_wall_edge_renderers`, `_edge_collision_layers`, `_edge_pathfinders` arrays | V3 aprobada | 1 sesión |
@@ -150,9 +150,9 @@ queda en `reports/GLOBAL-2026-12-06.md`.
 
 ## PRÓXIMA ACCIÓN REQUERIDA
 
-**Validación visual K1.5-D10** (ver `reports/LATEST.md`):
-- Responder 5 preguntas sí/no sobre el LOD: ida/vuelta de los NPC, animación
-  recuperada, 8 direcciones, ausencia de tirones y conservación de variantes.
+**Validación visual K1.5-D11** (ver `reports/LATEST.md`):
+- Responder 5 preguntas sí/no sobre la oclusión: personaje visible detrás de
+  casa/bar, hueco estable al caminar, zoom coherente y cutaway interior intacto.
 - Si todo es sí: queda pendiente el **diseño definitivo de personajes**, que el
   usuario aplazó; después, la limpieza legacy K1.3d, el scope K2 y la estrategia
   de arte según el informe global (`reports/GLOBAL-2026-12-06.md`).

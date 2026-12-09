@@ -15,9 +15,10 @@ uniform vec2 climb_map_origin = vec2(0.0, 0.0);
 uniform float climb_half_w = 64.0;
 uniform float climb_half_h = 32.0;
 
-// Occlusion cutaway (PZ-style): when player is BEHIND a building (north/west),
-// fade the NORTH and WEST walls (camera-facing faces) and roof of that building's footprint.
-// Front walls (south/east) stay solid.
+// Occlusion cutaway (PZ-style): when player is BEHIND a building, fade the
+// building surfaces that cover the player. Se hace en espacio de pantalla
+// alrededor del personaje: un agujero suave en muros, tejados y techos deja ver
+// al jugador y lo que hay detrás sin abrir el edificio entero.
 uniform bool occlusion_cutaway_enabled = false;
 uniform vec2 occlusion_min = vec2(-10000.0, -10000.0);  // footprint min (tile coords)
 uniform vec2 occlusion_max = vec2(10000.0, 10000.0);    // footprint max (tile coords)
@@ -25,6 +26,13 @@ uniform vec2 occlusion_map_origin = vec2(0.0, 0.0);
 uniform float occlusion_half_w = 64.0;
 uniform float occlusion_half_h = 32.0;
 uniform float occlusion_near_alpha = 0.10;
+// Agujero de oclusión en pantalla (0..1). Centro en UV de pantalla.
+uniform bool occlusion_hole_enabled = false;
+uniform float occlusion_hole_strength : hint_range(0.0, 1.0) = 0.0;
+uniform vec2 occlusion_hole_center = vec2(0.5, 0.5);
+uniform float occlusion_hole_radius = 0.18;
+uniform float occlusion_hole_aspect = 1.777;
+uniform float occlusion_hole_near_alpha = 0.04;
 
 varying vec2 v_world_pos;
 varying vec2 v_piece_base;
@@ -55,9 +63,14 @@ void fragment() {
 		}
 	}
 
-	// --- Occlusion cutaway (detrás del edificio, estilo PZ): funde caras NORTE y OESTE ---
-	// La cámara mira desde sur-este; las caras norte y oeste son las visibles.
-	// Cuando el jugador pasa detrás (norte/oeste), esas caras se interponen.
+	// --- Occlusion hole (detrás del edificio): abertura suave alrededor del jugador ---
+	if (occlusion_hole_enabled && occlusion_hole_strength > 0.001 && tex_color.a > 0.01) {
+		vec2 delta = (SCREEN_UV - occlusion_hole_center) * vec2(occlusion_hole_aspect, 1.0);
+		float hole = 1.0 - smoothstep(occlusion_hole_radius * 0.55, occlusion_hole_radius, length(delta));
+		tex_color.a *= mix(1.0, occlusion_hole_near_alpha, hole * occlusion_hole_strength);
+	}
+
+	// --- Occlusion cutaway por huella (conservado para depuración) ---
 	if (occlusion_cutaway_enabled && tex_color.a > 0.01) {
 		// Convertir posición mundo a coordenadas de tile (igual que climb_mask)
 		vec2 p = v_world_pos - occlusion_map_origin;
@@ -71,24 +84,7 @@ void fragment() {
 			* step(occlusion_min.y, tile.y) * step(tile.y, occlusion_max.y);
 
 		if (inside > 0.5) {
-			// Detectar si es cara NORTE (tile.y == min_y) u OESTE (tile.x == min_x)
-			// Usamos step con un pequeño epsilon para comparar floats
-			float is_north_face = step(tile.y, occlusion_min.y + 0.5) * step(occlusion_min.y - 0.5, tile.y);
-			float is_west_face  = step(tile.x, occlusion_min.x + 0.5) * step(occlusion_min.x - 0.5, tile.x);
-			float is_target_face = max(is_north_face, is_west_face);
-
-			if (is_target_face > 0.5) {
-				// Fundir esta cara con falloff por distancia al jugador
-				bool is_edge_piece = abs(v_piece_base.x) > 1.0;
-				vec2 sample_pos = is_edge_piece ? v_piece_base : v_world_pos;
-				float dy = sample_pos.y - player_world_pos.y;
-				float dx = sample_pos.x - player_world_pos.x;
-				float dist = length(vec2(dx * 0.78, dy));
-				if (dist < cutaway_radius) {
-					float t = smoothstep(48.0, cutaway_radius, dist);
-					tex_color.a *= mix(occlusion_near_alpha, 1.0, t);
-				}
-			}
+			tex_color.a *= occlusion_near_alpha;
 		}
 	}
 

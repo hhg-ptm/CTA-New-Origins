@@ -30,6 +30,9 @@ var _floor_tint: Color = Color.WHITE
 
 var _wall_shader_mat: ShaderMaterial
 var _ground_shader_mat: ShaderMaterial
+var _roof_shader_mat: ShaderMaterial
+var _occlusion_hole_enabled: bool = false
+var _occlusion_include_ground: bool = false
 var _macro_noise: FastNoiseLite
 ## Alfa original de cada mueble/puerta que participa en el fundido con máscara.
 ## Se restaura al terminar para no dejar objetos translúcidos.
@@ -101,6 +104,7 @@ func setup_layers(tileset: TileSet, cutaway_shader: Shader) -> void:
 		var roof_mat: ShaderMaterial = ShaderMaterial.new()
 		roof_mat.shader = cutaway_shader
 		roof_layer.material = roof_mat
+		_roof_shader_mat = roof_mat
 	add_child(roof_layer)
 	_apply_climb_shader_params()
 
@@ -234,7 +238,7 @@ func _apply_climb_shader_params() -> void:
 	var map_origin: Vector2 = Vector2.ZERO
 	if ground_layer != null:
 		map_origin = ground_layer.to_global(Vector2.ZERO)
-	for mat_value: Variant in [_ground_shader_mat, _wall_shader_mat]:
+	for mat_value: Variant in [_ground_shader_mat, _wall_shader_mat, _roof_shader_mat]:
 		var mat: ShaderMaterial = mat_value as ShaderMaterial
 		if mat == null:
 			continue
@@ -253,6 +257,12 @@ func _apply_climb_shader_params() -> void:
 		mat.set_shader_parameter("occlusion_half_w", IsoConfig.HALF_W)
 		mat.set_shader_parameter("occlusion_half_h", IsoConfig.HALF_H)
 		mat.set_shader_parameter("occlusion_near_alpha", 0.10)
+		mat.set_shader_parameter("occlusion_hole_enabled", false)
+		mat.set_shader_parameter("occlusion_hole_strength", 0.0)
+		mat.set_shader_parameter("occlusion_hole_center", Vector2(0.5, 0.5))
+		mat.set_shader_parameter("occlusion_hole_radius", 0.18)
+		mat.set_shader_parameter("occlusion_hole_aspect", 16.0 / 9.0)
+		mat.set_shader_parameter("occlusion_hole_near_alpha", 0.04)
 
 
 ## Activa o desactiva el recorte de muros. FloorManager lo llama según si el
@@ -298,21 +308,55 @@ func update_player_cutaway(player_world_pos: Vector2, cutaway_radius: float = 28
 		_wall_shader_mat.set_shader_parameter("cutaway_radius", cutaway_radius)
 
 
-## Activa el recorte de oclusión (estilo PZ) para una huella concreta.
-## Funde las paredes traseras (norte/oeste) y el tejado del edificio indicado.
-func set_occlusion_cutaway(enabled: bool, footprint: Rect2i = Rect2i()) -> void:
-	if _wall_shader_mat == null or ground_layer == null:
+## Activa el agujero de oclusión cuando un edificio tapa al jugador desde fuera.
+## Los muros y el tejado de esta planta se abren en pantalla alrededor del
+## personaje; el suelo (techo de la planta inferior) solo en plantas superiores
+## a la activa, para no agujerear la calle por la que camina el jugador.
+func set_occlusion_cutaway(enabled: bool, footprint: Rect2i = Rect2i(), include_ground: bool = false) -> void:
+	_occlusion_hole_enabled = enabled and footprint.size != Vector2i.ZERO
+	_occlusion_include_ground = include_ground
+	for mat_value: Variant in [_wall_shader_mat, _roof_shader_mat]:
+		var mat: ShaderMaterial = mat_value as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("occlusion_hole_enabled", _occlusion_hole_enabled)
+	if _ground_shader_mat != null:
+		_ground_shader_mat.set_shader_parameter(
+			"occlusion_hole_enabled", _occlusion_hole_enabled and _occlusion_include_ground
+		)
+	if not _occlusion_hole_enabled:
+		set_occlusion_hole_strength(0.0)
+
+
+func is_occlusion_hole_enabled() -> bool:
+	return _occlusion_hole_enabled
+
+
+## Actualiza el agujero de pantalla. `center` va en UV (0..1) y `radius` en
+## fracción de la altura de pantalla.
+func apply_occlusion_hole(strength: float, center: Vector2, radius: float, aspect: float) -> void:
+	if not _occlusion_hole_enabled:
 		return
-	var map_origin: Vector2 = ground_layer.to_global(Vector2.ZERO)
-	var min_corner: Vector2 = Vector2(footprint.position)
-	var max_corner: Vector2 = Vector2(footprint.end)
-	_wall_shader_mat.set_shader_parameter("occlusion_cutaway_enabled", enabled and footprint.size != Vector2i.ZERO)
-	_wall_shader_mat.set_shader_parameter("occlusion_min", min_corner)
-	_wall_shader_mat.set_shader_parameter("occlusion_max", max_corner)
-	_wall_shader_mat.set_shader_parameter("occlusion_map_origin", map_origin)
-	_wall_shader_mat.set_shader_parameter("occlusion_half_w", IsoConfig.HALF_W)
-	_wall_shader_mat.set_shader_parameter("occlusion_half_h", IsoConfig.HALF_H)
-	# También aplicar al tejado si tiene material (se hace desde FloorManager)
+	set_occlusion_hole_strength(strength)
+	for mat_value: Variant in [_wall_shader_mat, _roof_shader_mat]:
+		var mat: ShaderMaterial = mat_value as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("occlusion_hole_center", center)
+			mat.set_shader_parameter("occlusion_hole_radius", radius)
+			mat.set_shader_parameter("occlusion_hole_aspect", aspect)
+	if _ground_shader_mat != null and _occlusion_include_ground:
+		_ground_shader_mat.set_shader_parameter("occlusion_hole_center", center)
+		_ground_shader_mat.set_shader_parameter("occlusion_hole_radius", radius)
+		_ground_shader_mat.set_shader_parameter("occlusion_hole_aspect", aspect)
+
+
+func set_occlusion_hole_strength(strength: float) -> void:
+	var clamped: float = clampf(strength, 0.0, 1.0)
+	for mat_value: Variant in [_wall_shader_mat, _roof_shader_mat]:
+		var mat: ShaderMaterial = mat_value as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter("occlusion_hole_strength", clamped)
+	if _ground_shader_mat != null and _occlusion_include_ground:
+		_ground_shader_mat.set_shader_parameter("occlusion_hole_strength", clamped)
 
 
 func rebuild_room_grid(edge_grid: EdgeGrid, bounds: Rect2i = Rect2i()) -> void:

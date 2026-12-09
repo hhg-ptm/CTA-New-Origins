@@ -48,9 +48,8 @@ func _ready() -> void:
 		transparent_bg = true
 		size = render_size
 		render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		var img: Image = Image.create(render_size.x, render_size.y, false, Image.FORMAT_RGBA8)
-		img.fill(Color(0, 0, 0, 0))
-		self.texture.update(img)
+		# En headless no hay renderizador: no se crea escena 3D ni se toca la
+		# textura del viewport (ViewportTexture no admite update()).
 		return
 
 	transparent_bg = true

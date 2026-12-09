@@ -652,34 +652,53 @@ func _test_world_integration() -> void:
 			perception.memory_fade_seconds = old_fade
 		player.aim_override = Vector2.ZERO
 
-	# V3-R12: al pasar por detrás de la casa el edificio NO se abre (no se ve el
-	# interior desde la calle). En su lugar se dibuja una silueta del jugador por
-	# encima, así que la casa sigue opaca y el personaje no desaparece.
+	# V3-R12 (revisado): al pasar por detrás de la casa el edificio abre un
+	# agujero de oclusión alrededor del jugador para que no desaparezca. La
+	# planta superior sigue visible; solo se recorta el trozo que lo tapa.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, -6)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
+	var roof_mat: ShaderMaterial = roof.material as ShaderMaterial
+	var upper_ground_mat: ShaderMaterial = floor_one.ground_layer.material as ShaderMaterial
 	_check(ground_zone.is_occluding_player(player), "Detrás de la casa la zona detecta que el edificio tapa al jugador")
-	_check(player.is_xray_visible(), "Detrás de la casa se enciende la silueta del jugador")
+	_check(
+		cutaway_mat != null and bool(cutaway_mat.get_shader_parameter("occlusion_hole_enabled")),
+		"Detrás de la casa se abre el agujero de oclusión en los muros"
+	)
+	_check(
+		roof_mat != null and bool(roof_mat.get_shader_parameter("occlusion_hole_enabled")),
+		"El tejado participa en el agujero de oclusión"
+	)
+	_check(
+		upper_ground_mat != null and bool(upper_ground_mat.get_shader_parameter("occlusion_hole_enabled")),
+		"El techo de la planta superior también se abre para dejar ver al jugador"
+	)
+	_check(
+		float(cutaway_mat.get_shader_parameter("occlusion_hole_strength")) > 0.5,
+		"El agujero de oclusión está activo (fuerza=%.2f)" % float(cutaway_mat.get_shader_parameter("occlusion_hole_strength"))
+	)
 	_check(
 		floor_one.ground_layer.visible and floor_one.y_sort_root.visible,
-		"Detrás de la casa NO se oculta la planta superior"
+		"Detrás de la casa la planta superior sigue visible"
 	)
-	_check(roof.modulate.a > 0.95, "Detrás de la casa NO se funde el tejado")
-	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Detrás de la casa NO se abren los muros")
-	# El lateral oeste es el caso que antes revelaba el interior: ahora debe
-	# mantener la casa cerrada y limitarse a la silueta.
+	_check(roof.modulate.a > 0.95, "El tejado conserva su modulate; el recorte es del shader")
+	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Detrás de la casa NO se abre el recorte interior")
+	# El lateral oeste también debe abrir el agujero.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(1, -6)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
 	_check(ground_zone.is_occluding_player(player), "También por el lateral oeste se detecta la oclusión")
-	_check(player.is_xray_visible(), "También por el lateral oeste se enciende la silueta")
+	_check(
+		bool(cutaway_mat.get_shader_parameter("occlusion_hole_enabled")),
+		"El lateral oeste también abre el agujero de oclusión"
+	)
 	_check(
 		floor_one.ground_layer.visible and roof.modulate.a > 0.95,
-		"El lateral oeste tampoco revela el interior de la casa"
+		"El lateral oeste mantiene la planta superior visible"
 	)
 	# La esquina noreste también debe cubrirse: el alero y las piezas de muro
 	# sobresalen del rombo teórico y dejaban al jugador medio tapado.
@@ -687,44 +706,58 @@ func _test_world_integration() -> void:
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
-	await get_tree().create_timer(0.2).timeout
+	await get_tree().create_timer(0.25).timeout
 	_check(
-		ground_zone.is_occluding_player(player) and player.is_xray_visible(),
-		"La esquina noreste también enciende la silueta"
+		ground_zone.is_occluding_player(player)
+			and bool(cutaway_mat.get_shader_parameter("occlusion_hole_enabled")),
+		"La esquina noreste también abre el agujero de oclusión"
 	)
-	# Delante de la fachada no hay oclusión ni silueta.
+	# Delante de la fachada no hay oclusión ni agujero.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, 0)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
 	_check(not ground_zone.is_occluding_player(player), "Delante de la fachada la zona no detecta oclusión")
-	_check(not player.is_xray_visible(), "Delante de la fachada no se dibuja la silueta")
+	_check(
+		not bool(cutaway_mat.get_shader_parameter("occlusion_hole_enabled")),
+		"Delante de la fachada el agujero de oclusión está cerrado"
+	)
 	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Delante de la fachada los muros siguen opacos")
 	# Desde el este el jugador está por delante del edificio, no detrás.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(7, -3)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
-	await get_tree().create_timer(0.2).timeout
-	_check(not ground_zone.is_occluding_player(player) and not player.is_xray_visible(), "Desde el este no se dibuja silueta")
-	# El bar se detecta por su cuenta; la casa vecina sigue cerrada.
+	await get_tree().create_timer(0.25).timeout
+	_check(
+		not ground_zone.is_occluding_player(player)
+			and not bool(cutaway_mat.get_shader_parameter("occlusion_hole_enabled")),
+		"Desde el este no se abre el agujero de oclusión"
+	)
+	# El bar se detecta por su cuenta; la casa vecina sigue visible.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(-11, -7)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(bar_zone.fade_duration + 0.1).timeout
 	_check(bar_zone.is_occluding_player(player), "Detrás del bar su zona detecta la oclusión")
-	_check(player.is_xray_visible(), "Detrás del bar también se enciende la silueta")
+	_check(
+		bool(cutaway_mat.get_shader_parameter("occlusion_hole_enabled")),
+		"Detrás del bar también se abre el agujero de oclusión"
+	)
 	_check(bar_roof.modulate.a > 0.95, "Detrás del bar NO se funde su tejado")
-	_check(floor_one.ground_layer.visible and roof.modulate.a > 0.95, "El bar no abre ni oculta la casa vecina")
-	# Dentro de la casa sigue mandando el recorte de interiores y no hay silueta.
+	_check(floor_one.ground_layer.visible and roof.modulate.a > 0.95, "El bar no oculta la casa vecina")
+	# Dentro de la casa manda el recorte de interiores y el agujero se cierra.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, -3)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
-	_check(ground_zone.is_occupied() and not player.is_xray_visible(), "Dentro de la casa no se dibuja la silueta")
+	_check(
+		ground_zone.is_occupied() and not bool(cutaway_mat.get_shader_parameter("occlusion_hole_enabled")),
+		"Dentro de la casa el agujero de oclusión está cerrado"
+	)
 	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == true, "Dentro de la casa sigue activo el recorte interior")
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, 0)))
 	player.velocity = Vector2.ZERO
