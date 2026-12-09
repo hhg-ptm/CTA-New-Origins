@@ -2,18 +2,27 @@
 
 ## Tarea actual
 
-**K1.5-D12 — Cutaway de edificios estilo Project Zomboid** — el usuario rechazó
-K1.5-D11 (la casa desaparecía entera y solo se veía suelo). Ahora, al quedar
-detrás de una casa o del bar, se oculta el **tejado** y las **plantas
-superiores** del edificio oclusor, y los **muros se cortan** por encima de la
-línea de los pies del jugador (uniform `slice_cut_y`). Se conservan el suelo, el
-mobiliario y el zócalo de los muros: la casa sigue viéndose como casa y el
-jugador aparece detrás. El corte es duro, sin fundido. Clave técnica: las piezas
-de muro se extruyen hacia arriba, así que sus píxeles altos caen fuera de la
-huella; el shader comprueba también `v_piece_base`. Bloque V3-R12 reescrito
-(134/0 en K1.4). Pendiente validación visual en `reports/LATEST.md`; después
-queda el diseño definitivo de personajes, aplazado por el usuario. El informe
-global anterior queda en `reports/GLOBAL-2026-12-06.md`.
+**K1.5-D12 — Cutaway de edificios estilo Project Zomboid** —
+**CASI CONSEGUIDO (2026-12-09), pendiente de matizar y mejorar.** El usuario dio
+por buena la base («déjalo así por ahora… hay que matizarlo y mejorarlo») y pidió
+cerrar la puerta sin más cambios hasta decidir la siguiente tarea.
+
+Sustituye a K1.5-D11 (la casa desaparecía entera y solo se veía suelo), rechazado
+por el usuario. Ahora, al quedar detrás de una casa o del bar, se oculta el
+**tejado** y las **plantas superiores** del edificio oclusor, y los **muros se
+cortan** por encima de la línea de los pies del jugador (uniform `slice_cut_y`).
+Se conservan el suelo, el mobiliario y el zócalo de los muros: la casa sigue
+viéndose como casa y el jugador aparece detrás. El corte es duro, sin fundido.
+Clave técnica: las piezas de muro se extruyen hacia arriba, así que sus píxeles
+altos caen fuera de la huella; el shader comprueba también `v_piece_base`.
+
+Evidencia: bloque V3-R12 reescrito (**134/0** en K1.4), K1.5 **44/0**,
+`tools/verify.ps1` **ALL PASS**, 0 `SCRIPT ERROR` en 27 runners. Informe:
+`reports/K1.5-D12-cutaway/REPORT.md`.
+
+Matices pendientes para una futura D13: puertas/ventanas que puedan quedar
+flotando sobre el zócalo cortado, altura exacta del corte
+(`OCCLUSION_CUT_OFFSET = 12`) y acabado del borde del tejado.
 
 ---
 
@@ -139,7 +148,10 @@ global anterior queda en `reports/GLOBAL-2026-12-06.md`.
 ## DECISIONES Y RIESGOS CLAVE
 
 1. **No borrar legacy K1.3d** hasta aprobación explícita V3 (puerta visual). Interruptor `KEY_7` queda.
-2. **Occlusion cutaway (K1.4-V3-R12) BLOQUEADO** — silueta x-ray funciona como workaround. No invertir más tiempo.
+2. **Occlusion cutaway (K1.4-V3-R12) CASI CONSEGUIDO** — cutaway duro estilo
+   Project Zomboid (D12): tejado y plantas superiores fuera, muros cortados a la
+   altura de los pies, suelo y mobiliario conservados. Pendiente de matizar en
+   una D13 (puertas/ventanas en el corte, altura del corte, borde del tejado).
 3. **CharacterViewport pool** con LOD real: NPC lejos (>680 px) usan sprites
    8-dir pre-renderizados y devuelven el viewport; cerca (<560 px) vuelven al
    render 3D en vivo. `SPRITE_SCALE=0.85` (~102 px) con pies anclados.
@@ -151,10 +163,18 @@ global anterior queda en `reports/GLOBAL-2026-12-06.md`.
 
 ## PRÓXIMA ACCIÓN REQUERIDA
 
-**Validación visual K1.5-D12** (ver `reports/LATEST.md`):
-- Responder 5 preguntas sí/no sobre el cutaway estilo PZ: la casa/bar siguen
-  viéndose (suelo, muebles, zócalo), el jugador aparece detrás, el tejado
-  desaparece, funciona en laterales y no se rompe el cutaway interior.
-- Si todo es sí: queda pendiente el **diseño definitivo de personajes**, que el
-  usuario aplazó; después, la limpieza legacy K1.3d, el scope K2 y la estrategia
-  de arte según el informe global (`reports/GLOBAL-2026-12-06.md`).
+**K1.5-D12 cerrado como «casi conseguido»** (2026-12-09) por decisión del
+usuario. No se toca más hasta elegir la siguiente tarea.
+
+Opciones, en orden recomendado:
+
+1. **K1.5-D13 — Matizar el cutaway** (1-2 sesiones): ocultar o recortar
+   puertas/ventanas dentro de la huella, afinar `OCCLUSION_CUT_OFFSET` y el borde
+   del tejado, revisar el corte con el jugador pegado al muro. Cierra del todo
+   la deuda visual abierta.
+2. **K2.1 — CrimeManager + Economy** con el kit de arte Blender en paralelo:
+   siguiente fase del roadmap (`reports/GLOBAL-2026-12-06.md`), pero requiere que
+   el usuario elija scope MVP o completo.
+3. **Diseño definitivo de personajes**, aplazado expresamente por el usuario.
+
+La limpieza legacy K1.3d sigue condicionada a aprobación explícita de V3.

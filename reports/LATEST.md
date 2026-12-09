@@ -1,8 +1,13 @@
-# Última actualización: K1.5-D12 — Cutaway de edificios estilo Project Zomboid
+# Última actualización: K1.5-D12 — Cutaway estilo Project Zomboid (CASI CONSEGUIDO)
 
 Fecha: 2026-12-09
-HEAD previo: `d23d3ea` (K1.5-D11, ocultación total rechazada por el usuario)
+HEAD: `0c6314b`
 Informe detallado: `reports/K1.5-D12-cutaway/REPORT.md`
+
+> **Estado: CASI CONSEGUIDO.** El usuario dio por buena la base y pidió dejarla
+> así por ahora, sin más cambios, hasta elegir la siguiente tarea: «hay que
+> matizarlo y mejorarlo». Puerta cerrada; las mejoras quedan para una futura
+> K1.5-D13 (ver final del documento).
 
 ---
 
@@ -65,7 +70,7 @@ inside       cell=(3, -3)   slice=false  occ=true  cutaway interior normal
   - `occlusion_inside.png`: interior con el cutaway de siempre, sin verse afectado.
   - `occlusion_behind_ne.png`: desde el noreste no se corta (el jugador no está tapado).
 
-## Validación visual (responder sí/no)
+## Criterios de aceptación que se dieron por buenos
 
 1. ¿Al pasar por detrás de la casa (norte) sigues viendo que allí había una casa
    (suelo, escalera, muros), en vez de solo suelo?
@@ -77,14 +82,15 @@ inside       cell=(3, -3)   slice=false  occ=true  cutaway interior normal
 5. ¿Al caminar alrededor notas fluidez (sin el tirón anterior) y el interior de
    la casa sigue funcionando al entrar?
 
-## Cómo validar
+## Cómo validar (cuando se retome)
 
 1. Ejecutar `godot --path src res://scenes/main/main.tscn` (o F5).
 2. Rodear la casa por detrás (norte) y por el lateral oeste.
 3. Repetir detrás del bar.
 4. Caminar con teclado/ratón alrededor para valorar la fluidez real.
 5. Entrar en la casa y comprobar el cutaway interior.
-6. Responder las 5 preguntas anteriores.
+
+La puerta queda **cerrada como casi conseguida**: no hace falta responder ahora.
 
 ## Pendiente / no verificado
 
@@ -95,10 +101,18 @@ inside       cell=(3, -3)   slice=false  occ=true  cutaway interior normal
   queda **no verificado** hasta que el usuario lo pruebe caminando.
 - **Puertas/ventanas en el corte**: sus sprites no usan el shader de corte; si
   una puerta cae en la zona cortada puede quedar algo flotando sobre el zócalo.
-  No se ha apreciado en las capturas revisadas, pero conviene vigilarlo al
-  caminar de cerca.
+  No se ha apreciado en las capturas revisadas, pero es el primer matiz a
+  resolver en una futura D13.
 
 ---
 
-Cuando el usuario responda «sí» a las 5 preguntas, se cierra esta puerta y queda
-pendiente el **diseño definitivo de personajes**, que el usuario aplazó.
+## Siguiente tarea (a decidir por el usuario)
+
+1. **K1.5-D13 — Matizar el cutaway** (recomendada, 1-2 sesiones): recortar u
+   ocultar puertas/ventanas dentro de la huella, afinar la altura del corte y el
+   borde del tejado, probar con el jugador pegado al muro.
+2. **K2.1 — CrimeManager + Economy** + kit de arte Blender, si se aprueba el
+   scope K2 (MVP o completo).
+3. **Diseño definitivo de personajes**, hoy aplazado.
+
+La limpieza legacy K1.3d sigue condicionada a aprobación explícita de V3.

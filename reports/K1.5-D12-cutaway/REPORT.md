@@ -2,7 +2,11 @@
 
 Fecha: 2026-12-09
 HEAD de partida: `d23d3ea` (K1.5-D11, ocultación total)
-Estado: implementado, probado y pendiente de validación visual del usuario.
+Estado: **CASI CONSEGUIDO** (2026-12-09). El usuario aceptó la base y pidió
+dejarla así por ahora: «hay que matizarlo y mejorarlo». No se hacen más cambios
+en esta puerta hasta elegir la siguiente tarea. Matices pendientes: puertas y
+ventanas que puedan quedar flotando sobre el zócalo cortado, altura exacta del
+corte (`OCCLUSION_CUT_OFFSET = 12`) y acabado del borde del tejado.
 
 ## 1. Objetivo y decisión
 
