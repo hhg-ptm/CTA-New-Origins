@@ -652,43 +652,47 @@ func _test_world_integration() -> void:
 			perception.memory_fade_seconds = old_fade
 		player.aim_override = Vector2.ZERO
 
-	# V3-R12 (revisado): al pasar por detrás de la casa el edificio desaparece
-	# por completo (muros, tejado, suelo interior y contenido), sin fundido
-	# parcial. Se ve al jugador y lo que hay detrás.
+	# V3-R12 (K1.5-D12): cutaway estilo Project Zomboid. Al pasar por detrás de
+	# la casa se quita el tejado y se cortan los muros por encima de la línea de
+	# los pies, pero se conservan el suelo y el mobiliario: la casa sigue
+	# leyéndose como casa y el jugador se ve.
+	var floor_cell := Vector2i(3, -3)
+	var floor_source: int = floor_zero.ground_layer.get_cell_source_id(floor_cell)
+	var floor_atlas: Vector2i = floor_zero.ground_layer.get_cell_atlas_coords(floor_cell)
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, -6)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
 	var roof_mat: ShaderMaterial = roof.material as ShaderMaterial
-	var upper_ground_mat: ShaderMaterial = floor_one.ground_layer.material as ShaderMaterial
+	var bar_roof_mat: ShaderMaterial = bar_roof.material as ShaderMaterial
+	var cut_y: float = player.global_position.y + FloorManager.OCCLUSION_CUT_OFFSET
 	_check(ground_zone.is_occluding_player(player), "Detrás de la casa la zona detecta que el edificio tapa al jugador")
 	_check(
 		cutaway_mat != null
-			and bool(cutaway_mat.get_shader_parameter("occlusion_mask_enabled"))
-			and float(cutaway_mat.get_shader_parameter("occlusion_visible")) == 0.0,
-		"Detrás de la casa los muros desaparecen por completo"
+			and bool(cutaway_mat.get_shader_parameter("slice_enabled"))
+			and absf(float(cutaway_mat.get_shader_parameter("slice_cut_y")) - cut_y) < 1.0,
+		"Detrás de la casa los muros se cortan a la altura de los pies"
 	)
 	_check(
 		roof_mat != null
 			and bool(roof_mat.get_shader_parameter("occlusion_mask_enabled"))
 			and float(roof_mat.get_shader_parameter("occlusion_visible")) == 0.0,
-		"El tejado de la casa también desaparece"
+		"El tejado de la casa desaparece sobre su huella"
 	)
 	_check(
-		upper_ground_mat != null
-			and bool(upper_ground_mat.get_shader_parameter("occlusion_mask_enabled"))
-			and float(upper_ground_mat.get_shader_parameter("occlusion_visible")) == 0.0,
-		"El techo de la planta superior desaparece para dejar ver al jugador"
+		not floor_one.ground_layer.visible and not floor_one.y_sort_root.visible,
+		"La planta alta se oculta para no tapar al jugador"
 	)
-	_check(floor_one.is_occlusion_mask_enabled(), "La planta superior también oculta el edificio entero")
+	_check(floor_zero.ground_layer.visible, "El suelo de la planta baja se conserva")
 	_check(
-		floor_one.ground_layer.visible and floor_one.y_sort_root.visible,
-		"La capa de la planta superior sigue existiendo; se oculta por huella"
+		floor_zero.ground_layer.get_cell_source_id(floor_cell) == floor_source
+			and floor_zero.ground_layer.get_cell_atlas_coords(floor_cell) == floor_atlas,
+		"El suelo de la casa se conserva (no se sustituye por la calle)"
 	)
 	_check(roof.modulate.a > 0.95, "El tejado conserva su modulate; la ocultación es del shader")
 	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Detrás de la casa NO se abre el recorte interior")
-	# El lateral oeste también debe ocultar el edificio.
+	# El lateral oeste también debe cortar los muros.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(1, -6)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
@@ -696,13 +700,13 @@ func _test_world_integration() -> void:
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
 	_check(ground_zone.is_occluding_player(player), "También por el lateral oeste se detecta la oclusión")
 	_check(
-		bool(cutaway_mat.get_shader_parameter("occlusion_mask_enabled"))
-			and float(cutaway_mat.get_shader_parameter("occlusion_visible")) == 0.0,
-		"El lateral oeste también oculta el edificio entero"
+		bool(cutaway_mat.get_shader_parameter("slice_enabled"))
+			and absf(float(cutaway_mat.get_shader_parameter("slice_cut_y")) - (player.global_position.y + FloorManager.OCCLUSION_CUT_OFFSET)) < 1.0,
+		"El lateral oeste también corta el muro a la altura de los pies"
 	)
 	_check(
-		floor_one.ground_layer.visible and roof.modulate.a > 0.95,
-		"El lateral oeste mantiene las capas existentes"
+		not floor_one.ground_layer.visible and roof.modulate.a > 0.95,
+		"El lateral oeste mantiene el cutaway sin fundir el tejado"
 	)
 	# La esquina noreste también debe cubrirse: el alero y las piezas de muro
 	# sobresalen del rombo teórico y dejaban al jugador medio tapado.
@@ -713,10 +717,10 @@ func _test_world_integration() -> void:
 	await get_tree().create_timer(0.25).timeout
 	_check(
 		ground_zone.is_occluding_player(player)
-			and bool(cutaway_mat.get_shader_parameter("occlusion_mask_enabled")),
-		"La esquina noreste también oculta el edificio"
+			and bool(cutaway_mat.get_shader_parameter("slice_enabled")),
+		"La esquina noreste también corta el edificio"
 	)
-	# Delante de la fachada no hay oclusión ni ocultación.
+	# Delante de la fachada no hay oclusión ni corte.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, 0)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
@@ -724,9 +728,13 @@ func _test_world_integration() -> void:
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
 	_check(not ground_zone.is_occluding_player(player), "Delante de la fachada la zona no detecta oclusión")
 	_check(
-		not bool(cutaway_mat.get_shader_parameter("occlusion_mask_enabled"))
-			and float(cutaway_mat.get_shader_parameter("occlusion_visible")) == 1.0,
+		not bool(cutaway_mat.get_shader_parameter("slice_enabled")),
 		"Delante de la fachada la casa se ve entera"
+	)
+	_check(
+		not bool(roof_mat.get_shader_parameter("occlusion_mask_enabled"))
+			and floor_one.ground_layer.visible and floor_one.y_sort_root.visible,
+		"Delante de la fachada vuelve el tejado y la planta alta"
 	)
 	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Delante de la fachada los muros siguen opacos")
 	# Desde el este el jugador está por delante del edificio, no detrás.
@@ -737,10 +745,10 @@ func _test_world_integration() -> void:
 	await get_tree().create_timer(0.25).timeout
 	_check(
 		not ground_zone.is_occluding_player(player)
-			and not bool(cutaway_mat.get_shader_parameter("occlusion_mask_enabled")),
-		"Desde el este no se oculta la casa"
+			and not bool(cutaway_mat.get_shader_parameter("slice_enabled")),
+		"Desde el este no se corta la casa"
 	)
-	# El bar se detecta por su cuenta; la casa vecina sigue visible.
+	# El bar se detecta por su cuenta; la casa vecina sigue visible y entera.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(-11, -7)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
@@ -748,24 +756,29 @@ func _test_world_integration() -> void:
 	await get_tree().create_timer(bar_zone.fade_duration + 0.1).timeout
 	_check(bar_zone.is_occluding_player(player), "Detrás del bar su zona detecta la oclusión")
 	_check(
-		bool(cutaway_mat.get_shader_parameter("occlusion_mask_enabled")),
-		"Detrás del bar también desaparece su edificio"
+		bool(cutaway_mat.get_shader_parameter("slice_enabled")),
+		"Detrás del bar también se cortan los muros"
 	)
 	_check(
-		roof_mat != null and float(roof_mat.get_shader_parameter("occlusion_visible")) == 0.0,
-		"El tejado del bar participa en la ocultación"
+		bar_roof_mat != null and bool(bar_roof_mat.get_shader_parameter("occlusion_mask_enabled"))
+			and float(bar_roof_mat.get_shader_parameter("occlusion_visible")) == 0.0,
+		"El tejado del bar desaparece sobre su huella"
 	)
 	_check(bar_roof.modulate.a > 0.95, "El tejado del bar conserva su modulate")
-	_check(floor_one.ground_layer.visible and roof.modulate.a > 0.95, "El bar no oculta la casa vecina")
-	# Dentro de la casa manda el recorte de interiores y la ocultación se apaga.
+	_check(
+		floor_one.ground_layer.visible and floor_one.y_sort_root.visible
+			and not bool(roof_mat.get_shader_parameter("occlusion_mask_enabled")),
+		"El bar no oculta la casa vecina ni su planta alta"
+	)
+	# Dentro de la casa manda el recorte de interiores y el cutaway se apaga.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, -3)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
 	_check(
-		ground_zone.is_occupied() and not bool(cutaway_mat.get_shader_parameter("occlusion_mask_enabled")),
-		"Dentro de la casa la ocultación está apagada"
+		ground_zone.is_occupied() and not bool(cutaway_mat.get_shader_parameter("slice_enabled")),
+		"Dentro de la casa el cutaway de fuera está apagado"
 	)
 	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == true, "Dentro de la casa sigue activo el recorte interior")
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, 0)))

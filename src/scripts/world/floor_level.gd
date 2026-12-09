@@ -33,11 +33,9 @@ var _ground_shader_mat: ShaderMaterial
 var _roof_shader_mat: ShaderMaterial
 var _occlusion_mask_enabled: bool = false
 var _occlusion_footprint: Rect2i = Rect2i()
-## Alfa original del contenido interior que se oculta con el edificio.
-var _occlusion_base_alpha: Dictionary = {}
-## Celdas de suelo de la planta baja sustituidas por la calle mientras el
-## edificio tapa al jugador (para no dejar un hueco negro).
-var _occlusion_saved_ground: Dictionary = {}
+## Línea horizontal (y de mundo) por encima de la cual se ocultan los muros del
+## edificio que tapa al jugador. Es la altura de los pies, estilo PZ.
+var _slice_cut_y: float = -100000.0
 var _macro_noise: FastNoiseLite
 ## Alfa original de cada mueble/puerta que participa en el fundido con máscara.
 ## Se restaura al terminar para no dejar objetos translúcidos.
@@ -300,161 +298,68 @@ func update_player_cutaway(player_world_pos: Vector2, cutaway_radius: float = 28
 		_wall_shader_mat.set_shader_parameter("cutaway_radius", cutaway_radius)
 
 
-## Oculta por completo el edificio cuya huella se indica cuando tapa al jugador
-## desde fuera: muros, tejado, suelo interior y contenido. Sin fundido parcial:
-## la casa desaparece entera y se ve al jugador y lo que hay detrás.
-func set_occlusion_mask(enabled: bool, footprint: Rect2i = Rect2i()) -> void:
+## Cutaway estilo Project Zomboid cuando el jugador queda detrás del edificio:
+## se oculta solo el tejado (entero, sobre su huella) y se corta el muro por
+## encima de la línea de los pies. El suelo, el mobiliario y el zócalo del muro
+## se conservan: la casa sigue viéndose como casa mientras el jugador aparece.
+func set_occlusion_mask(enabled: bool, footprint: Rect2i = Rect2i(), cut_y: float = -100000.0) -> void:
 	var active: bool = enabled and footprint.size != Vector2i.ZERO
+	if cut_y > -99999.0:
+		_slice_cut_y = cut_y
 	if active == _occlusion_mask_enabled and footprint == _occlusion_footprint:
 		return
-	_restore_occlusion_ground()
-	_restore_occlusion_content_alpha()
 	_occlusion_mask_enabled = active
 	_occlusion_footprint = footprint
 	_apply_occlusion_params()
-	if active:
-		_fill_occlusion_ground()
-		_apply_occlusion_content_alpha(0.0)
 
 
 func is_occlusion_mask_enabled() -> bool:
 	return _occlusion_mask_enabled
 
 
+## Actualiza la línea de corte mientras el jugador camina. Barato: solo escribe
+## el uniform si cambia al menos medio píxel.
+func update_occlusion_cut(cut_y: float) -> void:
+	if not _occlusion_mask_enabled or _wall_shader_mat == null:
+		return
+	if absf(cut_y - _slice_cut_y) < 0.5:
+		return
+	_slice_cut_y = cut_y
+	_wall_shader_mat.set_shader_parameter("slice_cut_y", cut_y)
+
+
 func _apply_occlusion_params() -> void:
 	var active: bool = _occlusion_mask_enabled and _occlusion_footprint.size != Vector2i.ZERO
 	var base_min: Vector2 = Vector2(_occlusion_footprint.position)
 	var base_max: Vector2 = Vector2(_occlusion_footprint.end)
-	for mat_value: Variant in [_wall_shader_mat, _roof_shader_mat, _ground_shader_mat]:
-		var mat: ShaderMaterial = mat_value as ShaderMaterial
-		if mat == null:
-			continue
-		var origin: Vector2 = Vector2.ZERO
-		var min_corner: Vector2 = base_min
-		var max_corner: Vector2 = base_max
-		if mat == _ground_shader_mat:
-			if ground_layer != null:
-				# map_to_local((0,0)) incluye el desplazamiento de la rejilla
-				# isométrica: sin él la máscara se desplaza una celda en X.
-				origin = ground_layer.to_global(ground_layer.map_to_local(Vector2i.ZERO))
-		elif mat == _roof_shader_mat and roof_layer != null:
-			# El tejado se oculta en la huella ampliada una celda: el alero y el
-			# desplazamiento de la textura sobresalen del rombo lógico.
-			min_corner -= Vector2.ONE
-			max_corner += Vector2.ONE
-			origin = roof_layer.to_global(roof_layer.map_to_local(Vector2i.ZERO))
-		else:
-			# Las piezas de muro anclan a media celda fuera de la huella: se
-			# amplía una celda para no dejar restos visibles.
-			min_corner -= Vector2.ONE
-			max_corner += Vector2.ONE
-			if walls_layer != null:
-				origin = walls_layer.to_global(walls_layer.map_to_local(Vector2i.ZERO))
-		mat.set_shader_parameter("occlusion_mask_enabled", active and not (mat == _ground_shader_mat and floor_index == 0))
-		mat.set_shader_parameter("occlusion_visible", 0.0 if active else 1.0)
-		mat.set_shader_parameter("occlusion_mask_min", min_corner)
-		mat.set_shader_parameter("occlusion_mask_max", max_corner)
-		mat.set_shader_parameter("occlusion_mask_origin", origin)
-		mat.set_shader_parameter("occlusion_mask_half_w", IsoConfig.HALF_W)
-		mat.set_shader_parameter("occlusion_mask_half_h", IsoConfig.HALF_H)
-
-
-## Sustituye el suelo interior de la planta baja por el material de la calle
-## contigua, para que al desaparecer el edificio se vea el suelo real y no un
-## hueco negro. En plantas superiores el suelo se oculta con el shader.
-func _fill_occlusion_ground() -> void:
-	if floor_index != 0 or ground_layer == null or _occlusion_footprint.size == Vector2i.ZERO:
-		return
-	if not _occlusion_saved_ground.is_empty():
-		return
-	var rect: Rect2i = _occlusion_footprint
-	for y: int in range(rect.position.y, rect.end.y):
-		for x: int in range(rect.position.x, rect.end.x):
-			var cell: Vector2i = Vector2i(x, y)
-			var donor: Array = _ground_donor(cell, rect)
-			if donor.is_empty():
-				continue
-			_occlusion_saved_ground[cell] = [
-				ground_layer.get_cell_source_id(cell),
-				ground_layer.get_cell_atlas_coords(cell),
-				ground_layer.get_cell_alternative_tile(cell),
-			]
-			ground_layer.set_cell(cell, int(donor[0]), donor[1], int(donor[2]))
-
-
-## Busca una celda de suelo fuera de la huella, empezando por el norte, para
-## reutilizar el material de la calle (asfalto, acera o hierba) del entorno.
-func _ground_donor(cell: Vector2i, rect: Rect2i) -> Array:
-	var candidates: Array[Vector2i] = [
-		Vector2i(cell.x, rect.position.y - 1),
-		Vector2i(rect.position.x - 1, cell.y),
-		Vector2i(rect.end.x, cell.y),
-		Vector2i(cell.x, rect.end.y),
-	]
-	for candidate: Vector2i in candidates:
-		if rect.has_point(candidate):
-			continue
-		var source_id: int = ground_layer.get_cell_source_id(candidate)
-		if source_id == -1:
-			continue
-		return [
-			source_id,
-			ground_layer.get_cell_atlas_coords(candidate),
-			ground_layer.get_cell_alternative_tile(candidate),
-		]
-	return []
-
-
-func _restore_occlusion_ground() -> void:
-	if _occlusion_saved_ground.is_empty() or ground_layer == null:
-		return
-	for cell: Vector2i in _occlusion_saved_ground.keys():
-		var saved: Array = _occlusion_saved_ground[cell]
-		if int(saved[0]) == -1:
-			ground_layer.erase_cell(cell)
-		else:
-			ground_layer.set_cell(cell, int(saved[0]), saved[1], int(saved[2]))
-	_occlusion_saved_ground.clear()
-
-
-## Oculta el mobiliario, puertas y ventanas cuya base cae dentro de la huella.
-func _apply_occlusion_content_alpha(alpha: float) -> void:
-	var clamped: float = clampf(alpha, 0.0, 1.0)
-	for child: Node in y_sort_root.get_children():
-		if not _is_occludable_content(child):
-			continue
-		var item: CanvasItem = child as CanvasItem
-		if item == null:
-			continue
-		var key: int = child.get_instance_id()
-		if not _occlusion_base_alpha.has(key):
-			_occlusion_base_alpha[key] = item.modulate.a
-		item.modulate.a = float(_occlusion_base_alpha[key]) * clamped
-
-
-func _restore_occlusion_content_alpha() -> void:
-	if _occlusion_base_alpha.is_empty():
-		return
-	for child: Node in y_sort_root.get_children():
-		var key: int = child.get_instance_id()
-		if not _occlusion_base_alpha.has(key):
-			continue
-		var item: CanvasItem = child as CanvasItem
-		if item != null:
-			item.modulate.a = float(_occlusion_base_alpha[key])
-	_occlusion_base_alpha.clear()
-
-
-func _is_occludable_content(child: Node) -> bool:
-	if child is PlayerController or child is Camera2D:
-		return false
-	if child.name == &"WallsLayer" or child.name == &"WallsN" or child.name == &"WallsW":
-		return false
-	var node2d: Node2D = child as Node2D
-	if node2d == null or not (child is CanvasItem) or ground_layer == null:
-		return false
-	var cell: Vector2i = ground_layer.local_to_map(node2d.position)
-	return _occlusion_footprint.has_point(cell)
+	# Tejado: se oculta entero sobre la huella (con una celda de margen para el
+	# alero y el texture_origin).
+	if _roof_shader_mat != null:
+		var roof_min: Vector2 = base_min - Vector2.ONE
+		var roof_max: Vector2 = base_max + Vector2.ONE
+		var roof_origin: Vector2 = Vector2.ZERO
+		if roof_layer != null:
+			roof_origin = roof_layer.to_global(roof_layer.map_to_local(Vector2i.ZERO))
+		_roof_shader_mat.set_shader_parameter("occlusion_mask_enabled", active)
+		_roof_shader_mat.set_shader_parameter("occlusion_visible", 0.0 if active else 1.0)
+		_roof_shader_mat.set_shader_parameter("occlusion_mask_min", roof_min)
+		_roof_shader_mat.set_shader_parameter("occlusion_mask_max", roof_max)
+		_roof_shader_mat.set_shader_parameter("occlusion_mask_origin", roof_origin)
+		_roof_shader_mat.set_shader_parameter("occlusion_mask_half_w", IsoConfig.HALF_W)
+		_roof_shader_mat.set_shader_parameter("occlusion_mask_half_h", IsoConfig.HALF_H)
+	# Muros: corte horizontal dentro de la huella (margen de una celda porque
+	# las piezas se anclan a media celda fuera del rombo lógico).
+	if _wall_shader_mat != null:
+		var wall_origin: Vector2 = Vector2.ZERO
+		if walls_layer != null:
+			wall_origin = walls_layer.to_global(walls_layer.map_to_local(Vector2i.ZERO))
+		_wall_shader_mat.set_shader_parameter("slice_enabled", active)
+		_wall_shader_mat.set_shader_parameter("slice_cut_y", _slice_cut_y)
+		_wall_shader_mat.set_shader_parameter("slice_min", base_min - Vector2.ONE)
+		_wall_shader_mat.set_shader_parameter("slice_max", base_max + Vector2.ONE)
+		_wall_shader_mat.set_shader_parameter("slice_origin", wall_origin)
+		_wall_shader_mat.set_shader_parameter("slice_half_w", IsoConfig.HALF_W)
+		_wall_shader_mat.set_shader_parameter("slice_half_h", IsoConfig.HALF_H)
 
 
 func rebuild_room_grid(edge_grid: EdgeGrid, bounds: Rect2i = Rect2i()) -> void:

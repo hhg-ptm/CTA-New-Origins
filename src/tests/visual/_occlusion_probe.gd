@@ -48,6 +48,11 @@ func _shot(label: String, cell: Vector2i) -> void:
 	_player.velocity = Vector2.ZERO
 	for _i in range(20):
 		await get_tree().process_frame
+	# La cámara tiene suavizado: tras un teletransporte hay que forzar el
+	# encuadre o la captura sale a medio camino y el jugador no queda centrado.
+	var cam: Camera2D = get_viewport().get_camera_2d()
+	if cam != null:
+		cam.reset_smoothing()
 	await get_tree().create_timer(0.35).timeout
 
 	var zones: Array = get_tree().get_nodes_in_group(&"interior_zones")
@@ -61,40 +66,32 @@ func _shot(label: String, cell: Vector2i) -> void:
 		])
 	var floor_one: FloorLevel = _world.get("_floor_1") as FloorLevel
 	var roof_alpha: float = 1.0
-	var wall_mask: Variant = null
-	var wall_visible: Variant = null
+	var wall_slice: Variant = null
+	var wall_cut: Variant = null
 	var roof_mask: Variant = null
 	var roof_visible: Variant = null
-	var ground_mask: Variant = null
-	var ground_visible: Variant = null
-	var ground_origin: Variant = null
-	var ground_min: Variant = null
-	var ground_max: Variant = null
-	var mat: ShaderMaterial = null
 	var roof_mat: ShaderMaterial = null
-	var ground_mat: ShaderMaterial = null
 	if floor_one != null and floor_one.roof_layer != null:
 		roof_alpha = floor_one.roof_layer.modulate.a
 		roof_mat = floor_one.roof_layer.material as ShaderMaterial
-	if floor_one != null and floor_one.ground_layer != null:
-		ground_mat = floor_one.ground_layer.material as ShaderMaterial
 	var wall_mat: ShaderMaterial = _floor_zero.get_wall_cutaway_material()
 	if wall_mat != null:
-		wall_mask = wall_mat.get_shader_parameter("occlusion_mask_enabled")
-		wall_visible = wall_mat.get_shader_parameter("occlusion_visible")
+		wall_slice = wall_mat.get_shader_parameter("slice_enabled")
+		wall_cut = wall_mat.get_shader_parameter("slice_cut_y")
 	if roof_mat != null:
 		roof_mask = roof_mat.get_shader_parameter("occlusion_mask_enabled")
 		roof_visible = roof_mat.get_shader_parameter("occlusion_visible")
-	if ground_mat != null:
-		ground_mask = ground_mat.get_shader_parameter("occlusion_mask_enabled")
-		ground_visible = ground_mat.get_shader_parameter("occlusion_visible")
-		ground_origin = ground_mat.get_shader_parameter("occlusion_mask_origin")
-		ground_min = ground_mat.get_shader_parameter("occlusion_mask_min")
-		ground_max = ground_mat.get_shader_parameter("occlusion_mask_max")
-	print("[OcclusionProbe] %s cell=%s zones=%s roof_a=%.2f mask(wall=%s/%s roof=%s/%s upper_ground=%s/%s) ground_origin=%s min=%s max=%s" % [
-		label, str(cell), str(report), roof_alpha, str(wall_mask), str(wall_visible),
-		str(roof_mask), str(roof_visible), str(ground_mask), str(ground_visible), str(ground_origin),
-		str(ground_min), str(ground_max),
+	var upper_visible: bool = floor_one != null and floor_one.ground_layer != null and floor_one.ground_layer.visible
+	var actual_cell: Vector2i = _floor_zero.ground_layer.local_to_map(
+		_floor_zero.ground_layer.to_local(_player.global_position)
+	)
+	var cam_node: Camera2D = get_viewport().get_camera_2d()
+	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * _player.global_position
+	var cam_center: Vector2 = cam_node.get_screen_center_position() if cam_node != null else Vector2.ZERO
+	print("[OcclusionProbe] %s cell=%s actual=%s pos=%s screen=%s cam_center=%s zones=%s roof_a=%.2f slice(wall=%s cut=%s) roof_mask=%s/%s upper_floor_visible=%s" % [
+		label, str(cell), str(actual_cell), str(_player.global_position), str(screen_pos), str(cam_center),
+		str(report), roof_alpha, str(wall_slice), str(wall_cut),
+		str(roof_mask), str(roof_visible), str(upper_visible),
 	])
 	var img: Image = get_viewport().get_texture().get_image()
 	img.save_png("user://occlusion_%s.png" % label)

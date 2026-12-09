@@ -111,11 +111,20 @@
 - Un fallback de una sola pose por estado se ve como deslizamiento con la pierna fija. Hay que muestrear el ciclo con `AnimationPlayer.seek(t, true)` y guardar varios fotogramas por dirección; para reproducirlos, avanzar el índice con `get_physics_process_delta_time()` y la duración real de la animación dividida entre fotogramas.
 - `move_and_slide()` usa el delta de física real. Saltarse llamadas para «optimizar» NPC lejanos (p. ej. 2 de cada 3 frames) los deja a un tercio de velocidad: efecto cámara lenta. Para LOD de simulación hay que compensar velocidad y delta con `move_and_collide(velocity * delta * n)` o, mejor con pocos NPC, simular todos los frames.
 
-## Oclusión total de edificios (K1.5-D11)
+## Oclusión total de edificios (K1.5-D11, enfoque rechazado por el usuario)
 - El usuario rechazó el agujero suave: debía desaparecer la casa entera, no una parte. La solución es ocultar por huella de celda (alfa 0 instantáneo) muros, tejado y suelo de plantas superiores, sustituir el suelo de la planta baja por el material de la calle contigua y ocultar mobiliario/puertas/ventanas por alfa. Sin fundido.
 - `TileMapLayer.map_to_local(Vector2i(0,0))` no es `(0,0)` en isométrico: devuelve `(HALF_W, HALF_H)`. Si el shader resta un origen `to_global(Vector2.ZERO)`, la máscara se desplaza una celda en X y deja restos (suelo y alero). Usar `layer.to_global(layer.map_to_local(Vector2i.ZERO))`.
 - El tejado necesita una celda de margen: el vuelo del alero y `texture_origin` sobresalen del rombo lógico; con huella exacta queda una banda visible.
 - Para no dejar un hueco negro al ocultar el suelo de la planta baja, sustituir las celdas de la huella por el material de una celda contigua de la calle y restaurarlas al terminar; no basta con poner alfa 0.
 - No recalcular uniforms de ocultación por frame: basta con la firma (edificio/planta/celda). El coste del shader es una comparación de celda por píxel solo cuando la máscara está activa.
 - Medido en la sonda: ocultar el edificio no baja los FPS (front 39–47, detrás 42–51). Antes de optimizar el shader, medir; el tirón puede venir de otro sistema o no reproducirse.
+
+## Cutaway estilo Project Zomboid (K1.5-D12)
+- El usuario rechazó que la casa desapareciera: «se tiene que ver donde estaba la casa… detrás de la tienes que saber que estás detrás de ella». El patrón que funciona es el de Project Zomboid: no borrar el edificio, sino **cortarlo por la altura del jugador**.
+- Se oculta el tejado entero sobre su huella (con margen de una celda por el alero) y se ocultan las plantas superiores del edificio oclusor. Su losa vive en una banda `z` superior y taparía al jugador aunque se corten los muros de la planta baja.
+- Los muros se cortan con un plano horizontal: se descarta el píxel si `v_world_pos.y < slice_cut_y` (pies del jugador + 12 px). Se conservan el zócalo del muro, el suelo y el mobiliario; la casa sigue leyéndose como casa.
+- Clave: una pieza de muro se extruye ~208 px hacia arriba, así que sus píxeles altos caen en celdas al norte/oeste de la huella. Si el shader decide solo por la celda del píxel, no corta justo lo que tapa al jugador. Hay que probar también `v_piece_base` (base de la pieza) y ocultar si cualquiera de las dos cae en la huella ampliada.
+- El suelo no se toca: ni máscara ni sustitución por la calle. Muebles y escaleras se quedan; son la referencia de que allí había una casa.
+- La cámara tiene `position_smoothing_enabled`; en sondas con teletransporte hay que llamar a `reset_smoothing()` o las capturas salen a medio encuadrar y parece que el jugador no está donde se pidió.
+- El corte sigue al jugador cada frame con un único uniform `slice_cut_y`; no se recompila el material ni se recalcula la huella, así que el coste es despreciable (sonda: 53–58 FPS delante y detrás).
 - En headless, `ViewportTexture` no admite `update()` ni hace falta: los NPC omiten el viewport. El guarda debe limitarse a configurar tamaño/modo y salir, sin tocar la textura.

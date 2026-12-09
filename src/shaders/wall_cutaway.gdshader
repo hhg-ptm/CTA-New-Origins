@@ -15,9 +15,9 @@ uniform vec2 climb_map_origin = vec2(0.0, 0.0);
 uniform float climb_half_w = 64.0;
 uniform float climb_half_h = 32.0;
 
-// Oclusión del edificio completo: cuando el jugador queda detrás, todas las
-// superficies de ese edificio (muros, tejado, suelo interior y muebles) se
-// ocultan por completo. No es un fundido parcial: la casa desaparece entera.
+// Oclusión del tejado: cuando el jugador queda detrás de un edificio, su
+// tejado se oculta entero sobre la huella para poder mirar dentro, igual que el
+// cutaway de Project Zomboid. El suelo y el mobiliario NO se ocultan.
 uniform bool occlusion_mask_enabled = false;
 uniform float occlusion_visible : hint_range(0.0, 1.0) = 1.0;
 uniform vec2 occlusion_mask_min = vec2(-10000.0, -10000.0);
@@ -25,6 +25,18 @@ uniform vec2 occlusion_mask_max = vec2(10000.0, 10000.0);
 uniform vec2 occlusion_mask_origin = vec2(0.0, 0.0);
 uniform float occlusion_mask_half_w = 64.0;
 uniform float occlusion_mask_half_h = 32.0;
+
+// Corte horizontal estilo Project Zomboid: dentro de la huella del edificio
+// que tapa al jugador se elimina solo la parte del muro que queda por encima
+// de la línea de los pies. Se conservan el zócalo del muro, el suelo y los
+// muebles, así que la casa sigue leyéndose como casa.
+uniform bool slice_enabled = false;
+uniform float slice_cut_y = -100000.0;
+uniform vec2 slice_min = vec2(-10000.0, -10000.0);
+uniform vec2 slice_max = vec2(10000.0, 10000.0);
+uniform vec2 slice_origin = vec2(0.0, 0.0);
+uniform float slice_half_w = 64.0;
+uniform float slice_half_h = 32.0;
 
 varying vec2 v_world_pos;
 varying vec2 v_piece_base;
@@ -77,6 +89,30 @@ void fragment() {
 		float inside_base = step(occlusion_mask_min.x, cell_base.x) * (1.0 - step(occlusion_mask_max.x, cell_base.x))
 			* step(occlusion_mask_min.y, cell_base.y) * (1.0 - step(occlusion_mask_max.y, cell_base.y));
 		tex_color.a *= mix(1.0, occlusion_visible, max(inside, inside_base));
+	}
+
+	// --- Corte horizontal del muro (jugador detrás): solo lo que tapa ---
+	if (slice_enabled && tex_color.a > 0.01 && v_world_pos.y < slice_cut_y) {
+		vec2 sp = v_world_pos - slice_origin;
+		vec2 stile = vec2(
+			(sp.x / slice_half_w + sp.y / slice_half_h) * 0.5,
+			(sp.y / slice_half_h - sp.x / slice_half_w) * 0.5
+		);
+		vec2 scell = floor(stile + 0.5);
+		float sinside = step(slice_min.x, scell.x) * (1.0 - step(slice_max.x, scell.x))
+			* step(slice_min.y, scell.y) * (1.0 - step(slice_max.y, scell.y));
+		// La pieza de muro se extruye hacia arriba: los píxeles de su parte alta
+		// caen en celdas al norte/oeste de la huella. Hay que probar también la
+		// base de la pieza, o el corte no elimina justo lo que tapa al jugador.
+		vec2 sp_base = v_piece_base - slice_origin;
+		vec2 stile_base = vec2(
+			(sp_base.x / slice_half_w + sp_base.y / slice_half_h) * 0.5,
+			(sp_base.y / slice_half_h - sp_base.x / slice_half_w) * 0.5
+		);
+		vec2 scell_base = floor(stile_base + 0.5);
+		float sinside_base = step(slice_min.x, scell_base.x) * (1.0 - step(slice_max.x, scell_base.x))
+			* step(slice_min.y, scell_base.y) * (1.0 - step(slice_max.y, scell_base.y));
+		tex_color.a *= 1.0 - max(sinside, sinside_base);
 	}
 
 	// --- Climb transition (transición escalera) ---

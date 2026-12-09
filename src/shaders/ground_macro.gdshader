@@ -14,15 +14,10 @@ uniform vec2 climb_map_origin = vec2(0.0, 0.0);
 uniform float climb_half_w = 64.0;
 uniform float climb_half_h = 32.0;
 
-// Oclusión del edificio completo: el suelo interior también desaparece cuando
-// el jugador queda detrás de la casa.
-uniform bool occlusion_mask_enabled = false;
-uniform float occlusion_visible : hint_range(0.0, 1.0) = 1.0;
-uniform vec2 occlusion_mask_min = vec2(-10000.0, -10000.0);
-uniform vec2 occlusion_mask_max = vec2(10000.0, 10000.0);
-uniform vec2 occlusion_mask_origin = vec2(0.0, 0.0);
-uniform float occlusion_mask_half_w = 64.0;
-uniform float occlusion_mask_half_h = 32.0;
+// Oclusión/tejado: ya no se aplica al suelo. El cutaway estilo Project Zomboid
+// conserva el suelo y el mobiliario del edificio; solo se ocultan tejado y
+// muros. Estos uniforms se dejaron fuera para no pagar comparaciones por píxel
+// en la capa de suelo, que es la más extensa.
 
 varying vec2 world_pos;
 
@@ -47,17 +42,6 @@ void fragment() {
 		col.a *= mix(1.0, climb_reveal, inside);
 	} else {
 		col.a *= climb_reveal;
-	}
-	if (occlusion_mask_enabled) {
-		vec2 p = world_pos - occlusion_mask_origin;
-		vec2 tile = vec2(
-			(p.x / occlusion_mask_half_w + p.y / occlusion_mask_half_h) * 0.5,
-			(p.y / occlusion_mask_half_h - p.x / occlusion_mask_half_w) * 0.5
-		);
-		vec2 cell = floor(tile + 0.5);
-		float inside = step(occlusion_mask_min.x, cell.x) * (1.0 - step(occlusion_mask_max.x, cell.x))
-			* step(occlusion_mask_min.y, cell.y) * (1.0 - step(occlusion_mask_max.y, cell.y));
-		col.a *= mix(1.0, occlusion_visible, inside);
 	}
 	COLOR = col;
 }

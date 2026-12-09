@@ -1,5 +1,9 @@
 # K1.5-D11 — Oclusión total del edificio
 
+> **SUPERADO por K1.5-D12** (`reports/K1.5-D12-cutaway/REPORT.md`). Este enfoque
+> (la casa desaparece entera) fue rechazado por el usuario: «se tiene que ver
+> donde estaba la casa». Se conserva como registro histórico.
+
 Fecha: 2026-12-09
 HEAD previo: `1df0282` (primera versión con agujero de pantalla, rechazada)
 Defecto que cierra: al pasar por detrás de una casa o del bar, el edificio tapaba

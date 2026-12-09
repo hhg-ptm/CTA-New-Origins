@@ -1,85 +1,86 @@
-# Última actualización: K1.5-D11 — Oclusión total del edificio
+# Última actualización: K1.5-D12 — Cutaway de edificios estilo Project Zomboid
 
 Fecha: 2026-12-09
-HEAD previo: `1df0282` (primera versión del agujero, rechazada por el usuario)
-Informe detallado: `reports/K1.5-D11-oclusion/REPORT.md`
+HEAD previo: `d23d3ea` (K1.5-D11, ocultación total rechazada por el usuario)
+Informe detallado: `reports/K1.5-D12-cutaway/REPORT.md`
 
 ---
 
 ## Qué cambió en esta ejecución
 
-- **La casa ya no se desvanece en parte: desaparece entera.** Al quedar el
-  jugador detrás de un edificio desde la calle, se ocultan por completo muros,
-  tejado, suelo interior y mobiliario/puertas/ventanas. No hay fundido parcial ni
-  agujero alrededor del personaje: la huella del edificio deja de dibujarse de
-  golpe y se ve al jugador y lo que hay detrás.
-- **El suelo de la calle no se agujerea.** En la planta baja, las celdas de suelo
-  interior se sustituyen temporalmente por el material de la calle contigua
-  (asera/asfalto/hierba); al dejar de tapar, se restauran. En plantas superiores
-  el suelo se oculta con la misma máscara que muros y tejado.
-- **Causa raíz del fallo anterior localizada y corregida:** `map_to_local((0,0))`
-  de Godot no devuelve `(0,0)` sino `(HALF_W, HALF_H)`. La máscara del shader
-  restaba un origen sin ese desfase, así que ocultaba una huella desplazada una
-  celda en X y dejaba restos (suelo marrón y alero rojo). Ahora el origen usa
-  `layer.to_global(layer.map_to_local(Vector2i.ZERO))`.
-- **Alero del tejado:** la máscara del tejado se amplía una celda para cubrir el
-  vuelo de la textura y el `texture_origin`; ya no queda la banda roja del bar.
-- **Trabajo por frame eliminado:** los uniforms de ocultación solo se recalculan
-  cuando cambia la firma de oclusión (edificio, planta y celda), no en cada
-  frame. El coste del shader es una comparación de celda por píxel solo cuando
-  la máscara está activa.
+- **La casa ya no desaparece.** Se sustituye la ocultación total por el patrón de
+  Project Zomboid: al quedar el jugador detrás de un edificio se **quita el
+  tejado** y se **cortan los muros** por encima de la línea de los pies. El
+  suelo, las escaleras, los muebles y el zócalo de los muros se conservan; la
+  casa sigue leyéndose como casa mientras el jugador aparece detrás.
+- **Sin fundido y sin agujero.** El corte es duro (alfa 0 por encima de la
+  línea), no un degradado alrededor del personaje.
+- **Plantas superiores ocultas.** La losa de la planta alta vive en una banda
+  `z` superior y taparía al jugador aunque se cortaran los muros de la planta
+  baja. Se oculta solo la planta alta del edificio que ocluye, no la de la casa
+  vecina.
+- **Causa raíz de un primer intento fallido:** una pieza de muro se extruye
+  ~208 px hacia arriba, así que sus píxeles altos caen en celdas al norte/oeste
+  de la huella. El shader decidía por la celda del píxel y no cortaba justo lo
+  que tapa al jugador (se le veían solo las piernas). Ahora comprueba también
+  `v_piece_base` (la base de la pieza).
+- **Suelo intacto.** Se elimina la sustitución del suelo interior por material
+  de calle y la máscara del suelo. El shader del suelo ya no hace comparaciones
+  de ocultación por píxel.
+- **Sonda corregida.** La cámara tiene `position_smoothing_enabled`; tras un
+  teletransporte se llama a `reset_smoothing()` para que el jugador quede
+  encuadrado y las capturas sean fiables.
 
 ## Evidencia de esta ejecución
 
-- `phaseK1_4_test_runner`: **133 passed, 0 failed** (V3-R12 comprueba que muro,
-  tejado y suelo superior se ocultan por huella; delante/este/dentro no).
+- `phaseK1_4_test_runner`: **134 passed, 0 failed** (V3-R12 comprueba: muro
+  cortado a la altura de los pies, tejado fuera, planta alta ocultada, suelo
+  conservado, delante/este/dentro sin corte, bar solo afecta a su edificio).
 - `phaseK1_5_test_runner`: **44 passed, 0 failed**.
-- `tools/verify.ps1`: **VERIFY: ALL PASS**.
-- 28 runners de test ejecutados en esta sesión: **0 `SCRIPT ERROR`**.
+- `tools/verify.ps1`: **VERIFY: ALL PASS** (27 runners + smoke test del menú).
+- Escaneo de los 27 runners: **0 `SCRIPT ERROR`**.
 - Sonda `_occlusion_probe.tscn` sobre la escena principal (1280×720):
 
 ```
-front        cell=(3, 0)    mask=false  (pared/tejado/suelo superior visibles)
-behind_north cell=(3, -6)   mask=true   wall=true/0.0 roof=true/0.0 upper_ground=true/0.0
-behind_west  cell=(-1, -3)  mask=true   wall=true/0.0 roof=true/0.0 upper_ground=true/0.0
-behind_ne    cell=(8, -6)   mask=false
-bar_behind   cell=(-11, -8) mask=true   wall=true/0.0 roof=true/0.0 upper_ground=true/0.0
-inside       cell=(3, -3)   occ=true    mask=false (cutaway interior normal)
+front        cell=(3, 0)    slice=false  roof_mask=false  upper_floor_visible=true
+behind_north cell=(3, -6)   slice=true (cut=-52)  roof_mask=true/0.0  upper_floor_visible=false
+behind_west  cell=(-1, -3)  slice=true (cut=-84)  roof_mask=true/0.0  upper_floor_visible=false
+behind_ne    cell=(8, -6)   slice=false  (el jugador no queda tapado)
+bar_behind   cell=(-11, -8) slice=true (cut=-564) roof_mask=false  upper_floor_visible=true
+inside       cell=(3, -3)   slice=false  occ=true  cutaway interior normal
 ```
 
-- FPS medidos en la sonda (2 s cada uno): `front = 39–47`, `behind_north =
-  42–51`. **No se reproduce caída de FPS al ocultar**; de hecho detrás suele ir
-  igual o algo más rápido al desaparecer geometría. El tirón percibido por el
-  usuario no queda confirmado en este entorno (ver «no verificado»).
-
+- FPS medidos en la sonda (2 s cada uno): `front = 49–63`, `behind_north =
+  41–58`. No se reproduce caída de FPS al cortar; el uniform `slice_cut_y` se
+  actualiza una vez por frame.
 - Capturas revisadas en esta ejecución (en
   `C:\Users\cerbe\AppData\Roaming\Godot\app_userdata\CTA- New Origins\`):
-  - `occlusion_behind_north.png`: sin casa, sin restos de muro/tejado/suelo; el
-    jugador se ve sobre la calle y la plaza ocupa el hueco.
+  - `occlusion_behind_north.png`: el jugador se ve entero detrás de la casa; se
+    ven el suelo de madera, la escalera y el zócalo de los muros; el tejado y la
+    planta alta no están.
   - `occlusion_behind_west.png`: mismo resultado por el lateral oeste.
-  - `occlusion_bar_behind.png`: el bar desaparece entero y se ve el suelo de la
-    calle; la banda oscura del fondo es el asfalto de la calle, no un hueco.
-  - `occlusion_front.png`: fachada intacta, sin ocultación.
-  - `occlusion_inside.png`: interior con cutaway normal, sin ocultación.
-  - `occlusion_behind_ne.png`: desde el este no se oculta (el jugador no está
-    tapado).
+  - `occlusion_bar_behind.png`: el bar se abre igual (suelo y cajas visibles) y
+    la casa vecina conserva su tejado rojo.
+  - `occlusion_front.png`: fachada intacta con tejado, sin corte.
+  - `occlusion_inside.png`: interior con el cutaway de siempre, sin verse afectado.
+  - `occlusion_behind_ne.png`: desde el noreste no se corta (el jugador no está tapado).
 
 ## Validación visual (responder sí/no)
 
-1. ¿Al pasar por detrás de la casa (norte) la casa desaparece **entera**, sin
-   dejar restos de muro, tejado, suelo ni muebles?
-2. ¿El hueco que deja la casa se ve como la calle/plaza de alrededor, sin un
-   parche negro ni un borde raro?
-3. ¿Funciona igual detrás del bar y por el lateral oeste de la casa?
-4. ¿Al caminar de verdad por detrás (teclado/ratón, no solo la sonda) notas el
-   tirón que comentabas, o ahora va fluido?
-5. ¿Dentro de la casa sigue funcionando el recorte de interiores de siempre, sin
-   que la casa desaparezca desde dentro?
+1. ¿Al pasar por detrás de la casa (norte) sigues viendo que allí había una casa
+   (suelo, escalera, muros), en vez de solo suelo?
+2. ¿El personaje se ve entero detrás de la casa y del bar, sin quedar tapado?
+3. ¿El corte de los muros y la desaparición del tejado se ven como un corte
+   limpio (estilo Project Zomboid) y no como un desvanecido o un agujero?
+4. ¿Funciona igual por el lateral oeste y detrás del bar, sin afectar a la casa
+   vecina?
+5. ¿Al caminar alrededor notas fluidez (sin el tirón anterior) y el interior de
+   la casa sigue funcionando al entrar?
 
 ## Cómo validar
 
 1. Ejecutar `godot --path src res://scenes/main/main.tscn` (o F5).
-2. Rodear la casa por la parte de atrás (norte) y por el lateral oeste.
+2. Rodear la casa por detrás (norte) y por el lateral oeste.
 3. Repetir detrás del bar.
 4. Caminar con teclado/ratón alrededor para valorar la fluidez real.
 5. Entrar en la casa y comprobar el cutaway interior.
@@ -92,9 +93,10 @@ inside       cell=(3, -3)   occ=true    mask=false (cutaway interior normal)
   sintéticos; el ratón/teclado reales quedan **no verificado**.
 - **Sensación de lag en tiempo real**: no reproducida en la sonda (FPS estable);
   queda **no verificado** hasta que el usuario lo pruebe caminando.
-- **Relleno del suelo en la planta baja**: usa el material de la calle contigua;
-  en la esquina de la casa que solapa con la zona de hierba puede mostrar acera
-  en vez de hierba. Es un detalle visual menor, pendiente de pulir si se nota.
+- **Puertas/ventanas en el corte**: sus sprites no usan el shader de corte; si
+  una puerta cae en la zona cortada puede quedar algo flotando sobre el zócalo.
+  No se ha apreciado en las capturas revisadas, pero conviene vigilarlo al
+  caminar de cerca.
 
 ---
 

@@ -17,9 +17,13 @@ var _active_floor: int = 0
 var _player: PlayerController
 var _cutaway_signature: int = -2147483648
 var _is_player_indoors: bool = false
-## Edificio que tapa al jugador desde fuera. Mientras exista, ese edificio se
-## oculta por completo (muros, tejado, suelo y contenido).
+## Edificio que tapa al jugador desde fuera. Mientras exista, se aplica el
+## cutaway estilo Project Zomboid: tejado fuera, plantas superiores ocultas y
+## muros cortados por encima de la línea de los pies; suelo y muebles se quedan.
 var _occluding_zone: InteriorZone = null
+## Píxeles por debajo de los pies del jugador donde se corta el muro oclusor.
+## Deja un zócalo visible del muro inmediatamente posterior sin tapar al jugador.
+const OCCLUSION_CUT_OFFSET: float = 12.0
 ## Plantas que participan en el tránsito de la escalera (-1 si no hay ninguna).
 ## `_climb_target` es la que entra; `_climb_source` la que sale.
 var _climb_target: int = -1
@@ -70,6 +74,9 @@ func _process(_delta: float) -> void:
 		var active_level: FloorLevel = _floors[_active_floor]
 		var radius: float = 280.0 if _is_player_indoors else 145.0
 		active_level.update_player_cutaway(_player.global_position, radius)
+		# El corte de muros sigue al jugador mientras camina detrás del edificio.
+		if _occluding_zone != null:
+			active_level.update_occlusion_cut(_occlusion_cut_y())
 
 
 func _physics_process(delta: float) -> void:
@@ -306,9 +313,25 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 	_occluding_zone = occluding
 	for idx: int in _floors.keys():
 		var level: FloorLevel = _floors[idx]
+		# ¿Esta planta forma parte del edificio que tapa al jugador? La planta
+		# del oclusor siempre; las de encima solo si el edificio continúa en ellas
+		# (el tejado/planta alta de la casa tapa muchísimo más que un bar de una
+		# sola planta, que no debe tocar la casa vecina).
+		var occluding_here: bool = false
+		if occluding != null:
+			if level.floor_index == occluding.floor_index:
+				occluding_here = true
+			elif level.floor_index > occluding.floor_index and level.room_grid != null:
+				occluding_here = _building_continues_on_floor(level, occluding)
 		var hidden: bool = false
-		if occupied != null and level.floor_index > _active_floor and level.room_grid != null:
-			hidden = _building_continues_on_floor(level, occupied)
+		if level.floor_index > _active_floor and level.room_grid != null:
+			if occupied != null:
+				hidden = _building_continues_on_floor(level, occupied)
+			elif occluding_here:
+				# PZ no dibuja las plantas por encima de la del jugador: sin esto
+				# la losa de la planta alta seguiría tapándolo aunque se corte el
+				# muro de la planta baja.
+				hidden = true
 		# La planta que se está revelando al subir debe permanecer visible aunque
 		# el jugador siga dentro de la planta inferior.
 		if level.floor_index == _climb_target:
@@ -316,13 +339,20 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 		level.set_floor_hidden(hidden)
 		# Recorte interior: solo dentro del edificio ocupado y en la planta activa
 		level.set_cutaway_enabled(occupied != null and level.floor_index == _active_floor)
-		# Oclusión desde fuera: el edificio que tapa al jugador desaparece entero
-		# (muros, tejado, suelo interior y contenido) en todas sus plantas.
-		if occluding != null:
-			var participates: bool = level.floor_index >= occluding.floor_index
-			level.set_occlusion_mask(participates, occluding.footprint)
+		# Cutaway desde fuera: el tejado desaparece y los muros se cortan por
+		# encima de la línea de los pies; el suelo y el mobiliario se conservan.
+		if occluding_here:
+			level.set_occlusion_mask(true, occluding.footprint, _occlusion_cut_y())
 		else:
 			level.set_occlusion_mask(false)
+
+
+## Altura de mundo del corte de muros: los pies del jugador algo más abajo para
+## que el zócalo del muro no le tape el calzado.
+func _occlusion_cut_y() -> float:
+	if _player == null:
+		return -100000.0
+	return _player.global_position.y + OCCLUSION_CUT_OFFSET
 
 
 ## ¿El edificio ocupado tiene contenido en esta planta superior? Se comprueba
