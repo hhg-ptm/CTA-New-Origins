@@ -14,14 +14,15 @@ uniform vec2 climb_map_origin = vec2(0.0, 0.0);
 uniform float climb_half_w = 64.0;
 uniform float climb_half_h = 32.0;
 
-// Agujero de oclusión en espacio de pantalla: los techos de plantas superiores
-// se abren alrededor del jugador cuando un edificio lo tapa desde fuera.
-uniform bool occlusion_hole_enabled = false;
-uniform float occlusion_hole_strength : hint_range(0.0, 1.0) = 0.0;
-uniform vec2 occlusion_hole_center = vec2(0.5, 0.5);
-uniform float occlusion_hole_radius = 0.18;
-uniform float occlusion_hole_aspect = 1.777;
-uniform float occlusion_hole_near_alpha = 0.04;
+// Oclusión del edificio completo: el suelo interior también desaparece cuando
+// el jugador queda detrás de la casa.
+uniform bool occlusion_mask_enabled = false;
+uniform float occlusion_visible : hint_range(0.0, 1.0) = 1.0;
+uniform vec2 occlusion_mask_min = vec2(-10000.0, -10000.0);
+uniform vec2 occlusion_mask_max = vec2(10000.0, 10000.0);
+uniform vec2 occlusion_mask_origin = vec2(0.0, 0.0);
+uniform float occlusion_mask_half_w = 64.0;
+uniform float occlusion_mask_half_h = 32.0;
 
 varying vec2 world_pos;
 
@@ -47,10 +48,16 @@ void fragment() {
 	} else {
 		col.a *= climb_reveal;
 	}
-	if (occlusion_hole_enabled && occlusion_hole_strength > 0.001) {
-		vec2 delta = (SCREEN_UV - occlusion_hole_center) * vec2(occlusion_hole_aspect, 1.0);
-		float hole = 1.0 - smoothstep(occlusion_hole_radius * 0.55, occlusion_hole_radius, length(delta));
-		col.a *= mix(1.0, occlusion_hole_near_alpha, hole * occlusion_hole_strength);
+	if (occlusion_mask_enabled) {
+		vec2 p = world_pos - occlusion_mask_origin;
+		vec2 tile = vec2(
+			(p.x / occlusion_mask_half_w + p.y / occlusion_mask_half_h) * 0.5,
+			(p.y / occlusion_mask_half_h - p.x / occlusion_mask_half_w) * 0.5
+		);
+		vec2 cell = floor(tile + 0.5);
+		float inside = step(occlusion_mask_min.x, cell.x) * (1.0 - step(occlusion_mask_max.x, cell.x))
+			* step(occlusion_mask_min.y, cell.y) * (1.0 - step(occlusion_mask_max.y, cell.y));
+		col.a *= mix(1.0, occlusion_visible, inside);
 	}
 	COLOR = col;
 }

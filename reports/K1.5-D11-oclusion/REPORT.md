@@ -1,87 +1,94 @@
-# K1.5-D11 — Oclusión de edificios: agujero de pantalla alrededor del jugador
+# K1.5-D11 — Oclusión total del edificio
 
 Fecha: 2026-12-09
-HEAD previo: `32c2764` (K1.5-D10c)
-Defecto que cierra: detrás de una casa el edificio tapaba al jugador y no se veía
-ni a él ni lo que había tras la fachada.
+HEAD previo: `1df0282` (primera versión con agujero de pantalla, rechazada)
+Defecto que cierra: al pasar por detrás de una casa o del bar, el edificio tapaba
+al jugador. Se pide que el edificio desaparezca **entero** (incluido su interior)
+y que se vea lo que el jugador vería, sin fundidos parciales.
 
-## Diagnóstico
+## Decisiones del usuario que gobiernan el diseño
 
-- La zona interior ya detectaba correctamente la oclusión (`is_occluding_player`)
-  detrás de la casa, el bar y el lateral oeste, pero el edificio seguía opaco.
-- El recorte anterior (`occlusion_cutaway`, fundido de paredes traseras por huella)
-  se aplicaba con coordenadas `v_piece_base` desplazadas media celda fuera de la
-  huella; el filtro no fundía ninguna pieza. Además fundir caras enteras dejaba
-  ver el interior del edificio desde la calle, que no es lo deseado.
-- El techo de la planta superior (suelo de floor 1) es lo que más tapa al jugador
-  detrás de la casa, junto con muros altos y tejado, así que debía participar.
+- Se rechaza el agujero suave en pantalla: «la casa debe desaparecer, no debe
+  desvanecerse parte de ella».
+- Se elige explícitamente **«Casa entera y también su interior»**: desaparecen
+  muros, tejado, suelo interior, mobiliario y puertas/ventanas.
+- El cambio debe ser instantáneo (sin fundido) y no introducir coste por frame.
 
 ## Solución
 
-Un **agujero suave en espacio de pantalla** (`SCREEN_UV`) centrado en el pecho
-del jugador, aplicado a muros, tejado y —solo en plantas superiores— al suelo:
+La ocultación se hace por **huella de celda** (no por pantalla) y es total:
 
-- `src/shaders/wall_cutaway.gdshader`: uniforms `occlusion_hole_enabled`,
-  `occlusion_hole_strength`, `occlusion_hole_center`, `occlusion_hole_radius`,
-  `occlusion_hole_aspect`, `occlusion_hole_near_alpha` y bloque de recorte en
-  `fragment()` sobre `SCREEN_UV`, con borde suave.
-- `src/shaders/ground_macro.gdshader`: mismos uniforms y bloque de agujero para
-  los techos de plantas superiores.
-- `src/scripts/world/floor_level.gd`: `_roof_shader_mat` propio del tejado,
-  `set_occlusion_cutaway(enabled, footprint, include_ground)`,
-  `apply_occlusion_hole(strength, center_uv, radius, aspect)` y
-  `set_occlusion_hole_strength()`. Los uniforms se inicializan desactivados.
-- `src/scripts/world/floor_manager.gd`: guarda `_occluding_zone`, activa el
-  agujero en las plantas del edificio oclusor (suelo solo por encima de la
-  planta activa), anima `_occlusion_hole_strength` con un fundido corto y
-  recalcula el centro con `player.get_global_transform_with_canvas().origin`
-  dividido por el tamaño visible del viewport. El radio se escala con el zoom
-  de la cámara (`get_canvas_transform().get_scale()`), de modo que el personaje
-  cabe dentro a 0.5×, 1× y 2×.
-- El suelo de la calle no se agujerea (solo plantas superiores), y dentro del
-  edificio manda el recorte de interiores: el agujero se cierra.
+- `src/shaders/wall_cutaway.gdshader`: uniforms `occlusion_mask_enabled`,
+  `occlusion_visible`, `occlusion_mask_min/max/origin`, `occlusion_mask_half_w/h`.
+  El bloque de `fragment()` pone `alpha = 0` cuando el píxel (o la base de la
+  pieza de muro) cae dentro de la huella. Sin degradado.
+- `src/shaders/ground_macro.gdshader`: misma máscara para el suelo de plantas
+  superiores.
+- `src/scripts/world/floor_level.gd`:
+  - `set_occlusion_mask(enabled, footprint)` activa/desactiva la máscara y
+    restaura el estado anterior antes de aplicar uno nuevo.
+  - `_apply_occlusion_params()` fija los uniforms de los tres materiales (muro,
+    tejado, suelo). Para la planta baja, el suelo **no** se enmascara: se
+    sustituye por la calle.
+  - `_fill_occlusion_ground()` / `_restore_occlusion_ground()`: en la planta
+    baja, cada celda de la huella se reemplaza temporalmente por el material de
+    una celda contigua fuera de la huella (norte, oeste, este, sur). Así el
+    edificio desaparece y se ve la calle, no un hueco negro. Al terminar se
+    restauran las celdas originales.
+  - `_apply_occlusion_content_alpha(0.0)`: oculta mobiliario, puertas y ventanas
+    cuya base cae en la huella, guardando el alfa original para restaurarlo.
+- `src/scripts/world/floor_manager.gd`: al detectar una zona oclusora, aplica la
+  máscara a todas las plantas del edificio (`level.floor_index >=
+  occluding.floor_index`). La firma de estado ya existente evita recalcular en
+  cada frame.
+- Sin fundido: la ocultación es inmediata al entrar/salir del estado.
+
+## Causa raíz del fallo de la primera versión con máscara
+
+La primera máscara ocultaba una huella **desplazada una celda en X**. En Godot,
+`TileMapLayer.map_to_local(Vector2i(0, 0))` devuelve `(HALF_W, HALF_H)` (es
+decir, `(64, 32)` en este proyecto), no `(0, 0)`. El shader restaba un origen
+calculado con `to_global(Vector2.ZERO)`, sin ese desfase; al convertir píxel a
+celda, todo caía en `celda + (1, 0)`. Por eso quedaban restos: una banda de suelo
+marrón y el alero rojo del bar. La corrección es usar
+`layer.to_global(layer.map_to_local(Vector2i.ZERO))` como origen. El tejado
+además amplía la huella una celda para cubrir el vuelo de la textura.
 
 ## Evidencia de esta ejecución
 
-- `phaseK1_4_test_runner`: **132 passed, 0 failed** (bloque V3-R12 reescrito para
-  el agujero; sin `is_xray_visible`).
+- `phaseK1_4_test_runner`: **133 passed, 0 failed**.
 - `phaseK1_5_test_runner`: **44 passed, 0 failed**.
 - `tools/verify.ps1`: **VERIFY: ALL PASS**.
-- Sonda visual `_occlusion_probe.tscn` (escena principal real, ventana 1280×720):
+- 28 runners ejecutados: **0 `SCRIPT ERROR`**.
+- Sonda `_occlusion_probe.tscn` (escena principal real, ventana 1280×720):
 
 ```
-front        cell=(3, 0)   hit=false hole(wall=false roof=false upper_ground=false strength=0.00)
-behind_north cell=(3, -6)  hit=true  hole(wall=true  roof=true  upper_ground=true  strength=1.00)
-behind_west  cell=(-1, -3) hit=true  hole(wall=true  roof=true  upper_ground=true  strength=1.00)
-behind_ne    cell=(8, -6)  hit=false hole(wall=false roof=false upper_ground=false strength=0.00)
-bar_behind   cell=(-11, -8) hit=true hole(wall=true  roof=true  upper_ground=true  strength=1.00)
-inside       cell=(3, -3)  occ=true  hole(wall=false roof=false upper_ground=false strength=0.00)
+front        cell=(3, 0)    mask(wall=false/1.0 roof=false/1.0 upper_ground=false/1.0)
+behind_north cell=(3, -6)   mask(wall=true/0.0  roof=true/0.0  upper_ground=true/0.0)
+behind_west  cell=(-1, -3)  mask(wall=true/0.0  roof=true/0.0  upper_ground=true/0.0)
+behind_ne    cell=(8, -6)   mask(wall=false/1.0 roof=false/1.0 upper_ground=false/1.0)
+bar_behind   cell=(-11, -8) mask(wall=true/0.0  roof=true/0.0  upper_ground=true/0.0)
+inside       cell=(3, -3)   occ=true, mask(wall=false/1.0 roof=false/1.0 upper_ground=false/1.0)
 ```
 
-- Capturas revisadas en esta ejecución (en
-  `C:\Users\cerbe\AppData\Roaming\Godot\app_userdata\CTA- New Origins\`):
-  - `occlusion_behind_north.png`: el jugador se ve nítido dentro de un halo suave
-    abierto en muro/tejado/techo superior; la casa no se vuelve transparente.
-  - `occlusion_behind_west.png`: mismo resultado en el lateral oeste.
-  - `occlusion_bar_behind.png`: el agujero se abre sobre el tejado del bar.
-  - `occlusion_front.png`: fachada intacta, sin agujero.
-  - `occlusion_inside.png`: interior con cutaway normal, sin agujero.
-  - `occlusion_behind_north_zoom2.png` y `..._zoom05.png`: el agujero conserva el
-    tamaño relativo del personaje al cambiar el zoom (0.5× y 2×).
+- Rendimiento medido en la sonda (2 s por posición): `front = 39–47 FPS`,
+  `behind_north = 42–51 FPS`. La ocultación no baja los FPS en este entorno; el
+  tirón del usuario no se reproduce aquí.
 
-## Correcciones colaterales detectadas al verificar
-
-- `src/scripts/render/character_viewport.gd`: el guarda headless intentaba
-  `self.texture.update(img)`, API inexistente en `ViewportTexture`; producía
-  `SCRIPT ERROR` en `phaseF`. En headless no se crea textura ni escena 3D (los
-  NPC ya omiten el viewport), así que el guarda solo configura el viewport y sale.
-- `src/scripts/world/test_world.gd`: `_on_edge_grid_room_data_changed` declaraba
-  3 argumentos y la señal emite 2; corregida la firma (eliminaba el spam de
-  `ERROR` en `phaseK1_3e`).
+- Capturas revisadas:
+  - `occlusion_behind_north.png`: casa desaparecida por completo; sin muros,
+    tejado, suelo de madera ni muebles; el jugador se ve sobre la calle.
+  - `occlusion_bar_behind.png`: bar desaparecido; se ve la calle. La banda
+    oscura es el asfalto, no un hueco.
+  - `occlusion_front.png` y `occlusion_inside.png`: sin ocultación; cutaway
+    interior intacto.
+  - `occlusion_behind_ne.png`: sin ocultación desde el este.
 
 ## Pendiente / no verificado
 
 - **Diseño definitivo de personajes**: aplazado por el usuario.
-- **Input físico real de teclado/ratón**: no verificado.
-- Sensación del agujero caminando en tiempo real (no solo teleport de sonda):
-  requiere la validación visual del usuario.
+- **Input físico real de teclado/ratón**: no verificado (sondas sintéticas).
+- **Sensación de lag caminando en tiempo real**: no reproducida en la sonda;
+  requiere la prueba del usuario.
+- **Material del relleno en la planta baja**: se toma de la calle contigua; en
+  la esquina que solapa con hierba puede mostrar acera. Detalle menor.

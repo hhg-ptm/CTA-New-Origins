@@ -17,11 +17,9 @@ var _active_floor: int = 0
 var _player: PlayerController
 var _cutaway_signature: int = -2147483648
 var _is_player_indoors: bool = false
-## Edificio que tapa al jugador desde fuera. Mientras exista, muros/tejados se
-## abren en pantalla alrededor del personaje (agujero de oclusión).
+## Edificio que tapa al jugador desde fuera. Mientras exista, ese edificio se
+## oculta por completo (muros, tejado, suelo y contenido).
 var _occluding_zone: InteriorZone = null
-var _occlusion_hole_strength: float = 0.0
-var _occlusion_hole_active: bool = false
 ## Plantas que participan en el tránsito de la escalera (-1 si no hay ninguna).
 ## `_climb_target` es la que entra; `_climb_source` la que sale.
 var _climb_target: int = -1
@@ -72,7 +70,6 @@ func _process(_delta: float) -> void:
 		var active_level: FloorLevel = _floors[_active_floor]
 		var radius: float = 280.0 if _is_player_indoors else 145.0
 		active_level.update_player_cutaway(_player.global_position, radius)
-	_update_occlusion_hole(_delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -319,49 +316,13 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 		level.set_floor_hidden(hidden)
 		# Recorte interior: solo dentro del edificio ocupado y en la planta activa
 		level.set_cutaway_enabled(occupied != null and level.floor_index == _active_floor)
-		# Oclusión desde fuera: las plantas del edificio que tapa al jugador abren
-		# un agujero alrededor de su posición. El suelo (techo de la planta de
-		# abajo) solo se abre en las plantas superiores a la activa.
+		# Oclusión desde fuera: el edificio que tapa al jugador desaparece entero
+		# (muros, tejado, suelo interior y contenido) en todas sus plantas.
 		if occluding != null:
-			_occlusion_hole_active = true
 			var participates: bool = level.floor_index >= occluding.floor_index
-			var include_ground: bool = participates and level.floor_index > _active_floor
-			level.set_occlusion_cutaway(participates, occluding.footprint, include_ground)
-		elif not _occlusion_hole_active:
-			level.set_occlusion_cutaway(false)
-
-
-## Avanza el agujero de oclusión y lo recoloca cada frame en la posición de
-## pantalla del jugador. Al desaparecer el edificio oclusor se cierra con un
-## fundido corto en lugar de cortar en seco.
-func _update_occlusion_hole(delta: float) -> void:
-	var target: float = 1.0 if _occluding_zone != null else 0.0
-	_occlusion_hole_strength = move_toward(_occlusion_hole_strength, target, delta * 6.0)
-	if not _occlusion_hole_active:
-		return
-	if _occlusion_hole_strength <= 0.001 and _occluding_zone == null:
-		_occlusion_hole_active = false
-		for idx: int in _floors.keys():
-			(_floors[idx] as FloorLevel).set_occlusion_cutaway(false)
-		return
-	if _player == null:
-		return
-	var viewport: Viewport = get_viewport()
-	var view_size: Vector2 = viewport.get_visible_rect().size
-	if view_size.y <= 0.0:
-		return
-	# Centro del agujero en el pecho del jugador (el sprite sube desde sus pies),
-	# en UV de pantalla para que funcione con cualquier resolución. El radio se
-	# escala con el zoom de la cámara para que el personaje siga cabiendo dentro.
-	var screen_scale: float = maxf(absf(viewport.get_canvas_transform().get_scale().x), 0.01)
-	var screen_pos: Vector2 = _player.get_global_transform_with_canvas().origin
-	var center: Vector2 = screen_pos / view_size - Vector2(0.0, 46.0 * screen_scale / view_size.y)
-	var aspect: float = view_size.x / view_size.y
-	var radius: float = 0.20 * screen_scale
-	for idx: int in _floors.keys():
-		(_floors[idx] as FloorLevel).apply_occlusion_hole(
-			_occlusion_hole_strength, center, radius, aspect
-		)
+			level.set_occlusion_mask(participates, occluding.footprint)
+		else:
+			level.set_occlusion_mask(false)
 
 
 ## ¿El edificio ocupado tiene contenido en esta planta superior? Se comprueba

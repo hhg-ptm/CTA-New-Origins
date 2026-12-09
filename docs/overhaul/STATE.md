@@ -2,14 +2,15 @@
 
 ## Tarea actual
 
-**K1.5-D11 — Oclusión de edificios** — cuando el jugador queda tapado por una
-casa o el bar desde fuera, muros, tejado y el suelo de la planta superior abren
-un agujero suave en espacio de pantalla alrededor del personaje; la casa sigue
-opaca y se ve a la vez al jugador y su entorno. El suelo solo participa en
-plantas superiores y el interior conserva su cutaway. Centro en UV y radio
-escalado con el zoom. El bloque V3-R12 se reescribió para probar el agujero
-(132/0 en K1.4). También se corrigieron dos errores colaterales de tests
-(guarda headless de CharacterViewport y firma de `edge_structure_changed`).
+**K1.5-D11 — Oclusión total de edificios** — cuando el jugador queda tapado por
+una casa o el bar desde fuera, el edificio desaparece **entero**: muros, tejado,
+suelo interior, mobiliario y puertas/ventanas. No hay fundido parcial ni agujero
+de pantalla: la huella del edificio deja de dibujarse de golpe y se ve al jugador
+y lo que hay detrás. En la planta baja el suelo interior se sustituye por el
+material de la calle contigua (así no queda un hueco negro); en plantas
+superiores se oculta con la misma máscara. La causa de los restos anteriores era
+el desfase `map_to_local((0,0)) = (HALF_W, HALF_H)`; corregido el origen de la
+máscara. El bloque V3-R12 se reescribió para la oclusión total (133/0 en K1.4).
 Pendiente validación visual en `reports/LATEST.md`; después queda el diseño
 definitivo de personajes, aplazado por el usuario. El informe global anterior
 queda en `reports/GLOBAL-2026-12-06.md`.
@@ -151,8 +152,9 @@ queda en `reports/GLOBAL-2026-12-06.md`.
 ## PRÓXIMA ACCIÓN REQUERIDA
 
 **Validación visual K1.5-D11** (ver `reports/LATEST.md`):
-- Responder 5 preguntas sí/no sobre la oclusión: personaje visible detrás de
-  casa/bar, hueco estable al caminar, zoom coherente y cutaway interior intacto.
+- Responder 5 preguntas sí/no sobre la oclusión total: la casa/bar desaparecen
+  enteros, el hueco muestra la calle, funciona en laterales, la fluidez real y el
+  cutaway interior sigue intacto.
 - Si todo es sí: queda pendiente el **diseño definitivo de personajes**, que el
   usuario aplazó; después, la limpieza legacy K1.3d, el scope K2 y la estrategia
   de arte según el informe global (`reports/GLOBAL-2026-12-06.md`).

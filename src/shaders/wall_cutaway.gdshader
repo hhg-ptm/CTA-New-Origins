@@ -15,24 +15,16 @@ uniform vec2 climb_map_origin = vec2(0.0, 0.0);
 uniform float climb_half_w = 64.0;
 uniform float climb_half_h = 32.0;
 
-// Occlusion cutaway (PZ-style): when player is BEHIND a building, fade the
-// building surfaces that cover the player. Se hace en espacio de pantalla
-// alrededor del personaje: un agujero suave en muros, tejados y techos deja ver
-// al jugador y lo que hay detrás sin abrir el edificio entero.
-uniform bool occlusion_cutaway_enabled = false;
-uniform vec2 occlusion_min = vec2(-10000.0, -10000.0);  // footprint min (tile coords)
-uniform vec2 occlusion_max = vec2(10000.0, 10000.0);    // footprint max (tile coords)
-uniform vec2 occlusion_map_origin = vec2(0.0, 0.0);
-uniform float occlusion_half_w = 64.0;
-uniform float occlusion_half_h = 32.0;
-uniform float occlusion_near_alpha = 0.10;
-// Agujero de oclusión en pantalla (0..1). Centro en UV de pantalla.
-uniform bool occlusion_hole_enabled = false;
-uniform float occlusion_hole_strength : hint_range(0.0, 1.0) = 0.0;
-uniform vec2 occlusion_hole_center = vec2(0.5, 0.5);
-uniform float occlusion_hole_radius = 0.18;
-uniform float occlusion_hole_aspect = 1.777;
-uniform float occlusion_hole_near_alpha = 0.04;
+// Oclusión del edificio completo: cuando el jugador queda detrás, todas las
+// superficies de ese edificio (muros, tejado, suelo interior y muebles) se
+// ocultan por completo. No es un fundido parcial: la casa desaparece entera.
+uniform bool occlusion_mask_enabled = false;
+uniform float occlusion_visible : hint_range(0.0, 1.0) = 1.0;
+uniform vec2 occlusion_mask_min = vec2(-10000.0, -10000.0);
+uniform vec2 occlusion_mask_max = vec2(10000.0, 10000.0);
+uniform vec2 occlusion_mask_origin = vec2(0.0, 0.0);
+uniform float occlusion_mask_half_w = 64.0;
+uniform float occlusion_mask_half_h = 32.0;
 
 varying vec2 v_world_pos;
 varying vec2 v_piece_base;
@@ -63,29 +55,28 @@ void fragment() {
 		}
 	}
 
-	// --- Occlusion hole (detrás del edificio): abertura suave alrededor del jugador ---
-	if (occlusion_hole_enabled && occlusion_hole_strength > 0.001 && tex_color.a > 0.01) {
-		vec2 delta = (SCREEN_UV - occlusion_hole_center) * vec2(occlusion_hole_aspect, 1.0);
-		float hole = 1.0 - smoothstep(occlusion_hole_radius * 0.55, occlusion_hole_radius, length(delta));
-		tex_color.a *= mix(1.0, occlusion_hole_near_alpha, hole * occlusion_hole_strength);
-	}
-
-	// --- Occlusion cutaway por huella (conservado para depuración) ---
-	if (occlusion_cutaway_enabled && tex_color.a > 0.01) {
-		// Convertir posición mundo a coordenadas de tile (igual que climb_mask)
-		vec2 p = v_world_pos - occlusion_map_origin;
+	// --- Oclusión total del edificio (jugador detrás): alfa 0 en su huella ---
+	if (occlusion_mask_enabled && tex_color.a > 0.01) {
+		// Se prueba el píxel y la base de la pieza: los muros se anclan a media
+		// celda fuera de la huella y se dibujan hacia arriba, así que ambos
+		// puntos deben quedar cubiertos para no dejar restos.
+		vec2 p = v_world_pos - occlusion_mask_origin;
 		vec2 tile = vec2(
-			(p.x / occlusion_half_w + p.y / occlusion_half_h) * 0.5,
-			(p.y / occlusion_half_h - p.x / occlusion_half_w) * 0.5
+			(p.x / occlusion_mask_half_w + p.y / occlusion_mask_half_h) * 0.5,
+			(p.y / occlusion_mask_half_h - p.x / occlusion_mask_half_w) * 0.5
 		);
-
-		// ¿Está dentro de la huella del edificio oclusor?
-		float inside = step(occlusion_min.x, tile.x) * step(tile.x, occlusion_max.x)
-			* step(occlusion_min.y, tile.y) * step(tile.y, occlusion_max.y);
-
-		if (inside > 0.5) {
-			tex_color.a *= occlusion_near_alpha;
-		}
+		vec2 cell = floor(tile + 0.5);
+		float inside = step(occlusion_mask_min.x, cell.x) * (1.0 - step(occlusion_mask_max.x, cell.x))
+			* step(occlusion_mask_min.y, cell.y) * (1.0 - step(occlusion_mask_max.y, cell.y));
+		vec2 p_base = v_piece_base - occlusion_mask_origin;
+		vec2 tile_base = vec2(
+			(p_base.x / occlusion_mask_half_w + p_base.y / occlusion_mask_half_h) * 0.5,
+			(p_base.y / occlusion_mask_half_h - p_base.x / occlusion_mask_half_w) * 0.5
+		);
+		vec2 cell_base = floor(tile_base + 0.5);
+		float inside_base = step(occlusion_mask_min.x, cell_base.x) * (1.0 - step(occlusion_mask_max.x, cell_base.x))
+			* step(occlusion_mask_min.y, cell_base.y) * (1.0 - step(occlusion_mask_max.y, cell_base.y));
+		tex_color.a *= mix(1.0, occlusion_visible, max(inside, inside_base));
 	}
 
 	// --- Climb transition (transición escalera) ---
