@@ -17,10 +17,15 @@ var _active_floor: int = 0
 var _player: PlayerController
 var _cutaway_signature: int = -2147483648
 var _is_player_indoors: bool = false
-## Edificio que tapa al jugador desde fuera. Mientras exista, se aplica el
-## cutaway estilo Project Zomboid: tejado fuera, plantas superiores ocultas y
-## muros cortados por encima de la línea de los pies; suelo y muebles se quedan.
+## Edificio que se muestra en corte desde fuera: cuando tapa al jugador o
+## cuando el jugador está lo bastante cerca de cualquiera de sus caras (D15).
+## Mientras exista, se aplica el cutaway estilo Project Zomboid: tejado fuera,
+## plantas superiores ocultas y muros cortados por encima de la línea de los
+## pies; suelo y muebles se quedan.
 var _occluding_zone: InteriorZone = null
+## Edificio en el que está el jugador. Su interior también se considera
+## conocido para que el mobiliario no parpadee con el cono de visión.
+var _occupied_zone: InteriorZone = null
 ## Píxeles por debajo de los pies del jugador donde corta el modo legacy
 ## (TileMapLayer). Las piezas de arista usan un plano horizontal fijo.
 const OCCLUSION_CUT_OFFSET: float = 12.0
@@ -291,8 +296,11 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 			continue
 		if occupied == null and zone.is_occupied():
 			occupied = zone
-		if occupied == null and occluding == null and _player != null and zone.is_occluding_player(_player):
-			occluding = zone
+		if occupied == null and occluding == null and _player != null:
+			# D15: además de «detrás», se abre en corte si el jugador está cerca
+			# de cualquier cara. Así el interior se conoce antes de entrar.
+			if zone.is_occluding_player(_player) or zone.is_revealable(_player):
+				occluding = zone
 	var cell: Vector2i = Vector2i.ZERO
 	if occupied != null and _player != null and occupied.ground_layer != null:
 		cell = occupied.ground_layer.local_to_map(occupied.ground_layer.to_local(_player.global_position))
@@ -310,6 +318,7 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 		return
 	_cutaway_signature = signature
 	_is_player_indoors = (occupied != null)
+	_occupied_zone = occupied
 	_occluding_zone = occluding
 	for idx: int in _floors.keys():
 		var level: FloorLevel = _floors[idx]
@@ -345,6 +354,17 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 			level.set_occlusion_mask(true, occluding.footprint, _occlusion_cut_y())
 		else:
 			level.set_occlusion_mask(false)
+
+
+## Huella cuya interior se está mostrando en corte. PerceptionSystem la usa en
+## D15 para que las celdas interiores no se oscurezcan por el cono/memoria: el
+## mobiliario debe leerse desde fuera sin haber entrado.
+func get_reveal_footprint() -> Rect2i:
+	if _occupied_zone != null and _occupied_zone.footprint.size != Vector2i.ZERO:
+		return _occupied_zone.footprint
+	if _occluding_zone != null and _occluding_zone.footprint.size != Vector2i.ZERO:
+		return _occluding_zone.footprint
+	return Rect2i()
 
 
 ## Altura de mundo del corte legacy: los pies del jugador algo más abajo para

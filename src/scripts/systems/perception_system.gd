@@ -200,9 +200,29 @@ func _update_perception() -> void:
 			_last_seen[cell] = now
 			_visible_now[cell] = true
 			visible_count += 1
+	_apply_reveal_footprint(now)
 	_last_visible_count = visible_count
 	_material.set_shader_parameter("player_world", _player.global_position)
 	_render_mask(now)
+
+
+## D15: el interior del edificio que FloorManager muestra en corte se considera
+## conocido. Sin esto, las celdas interiores quedan fuera del cono de visión
+## (las paredes bloquean la línea de visión) y su contenido se apaga como si no
+## existiera. Así se ve qué hay dentro desde fuera, antes de entrar.
+func _apply_reveal_footprint(now: float) -> void:
+	if _floor_manager == null or not _floor_manager.has_method("get_reveal_footprint"):
+		return
+	var rect: Rect2i = _floor_manager.get_reveal_footprint()
+	if rect.size == Vector2i.ZERO:
+		return
+	for y: int in range(rect.position.y, rect.end.y):
+		for x: int in range(rect.position.x, rect.end.x):
+			var cell := Vector2i(x, y)
+			if not _grid_contains(cell):
+				continue
+			_last_seen[cell] = now
+			_visible_now[cell] = true
 
 
 func _render_mask(now: float) -> void:

@@ -40,10 +40,16 @@ func is_occupied() -> bool:
 	return _cell_in_building(cell)
 
 
+## Distancia en celdas (desde el borde de la huella) a la que el edificio se
+## abre en corte para poder leer el interior desde fuera antes de entrar. Es
+## suficiente para verlo desde la acera, pero no revela casas lejanas.
+const NEAR_REVEAL_CELLS: float = 2.5
+
+
 ## True si el jugador está fuera de la huella y el edificio se interpone entre
-## la cámara y él (jugador «detrás» del edificio). FloorManager lo usa solo para
-## enseñar una silueta del personaje sobre el edificio: la casa sigue opaca y no
-## se revela su interior.
+## la cámara y él (jugador «detrás» del edificio). FloorManager lo usa para
+## aplicar el cutaway desde fuera: tejado fuera, planta alta oculta y muros
+## cortados, con el suelo y el mobiliario visibles (D12/D13/D15).
 func is_occluding_player(player: PlayerController) -> bool:
 	if not is_instance_valid(player) or ground_layer == null:
 		return false
@@ -72,6 +78,26 @@ func is_occluding_player(player: PlayerController) -> bool:
 	var rear_depth: int = footprint.position.x + footprint.position.y
 	var height_cells: float = _total_building_height_px() / IsoConfig.HALF_H
 	return float(rear_depth - depth) <= height_cells
+
+
+## True si el jugador está fuera de la huella pero lo bastante cerca como para
+## que el edificio se abra en corte desde cualquier lado (D15). Antes solo se
+## cortaba al quedar «detrás»; ahora el interior también se lee desde la
+## fachada o el lateral sin necesidad de entrar. El espectador sigue viendo la
+## casa cerrada por sus cuatro paredes bajas.
+func is_revealable(player: PlayerController) -> bool:
+	if not is_instance_valid(player) or ground_layer == null:
+		return false
+	if player.current_floor != floor_index or footprint.size == Vector2i.ZERO:
+		return false
+	var cell: Vector2i = ground_layer.local_to_map(ground_layer.to_local(player.global_position))
+	if _cell_in_building(cell):
+		return false
+	var nearest: Vector2i = Vector2i(
+		clampi(cell.x, footprint.position.x, footprint.end.x - 1),
+		clampi(cell.y, footprint.position.y, footprint.end.y - 1)
+	)
+	return Vector2(cell - nearest).length() <= NEAR_REVEAL_CELLS
 
 
 ## Altura total del edificio al que pertenece esta zona, contando las plantas

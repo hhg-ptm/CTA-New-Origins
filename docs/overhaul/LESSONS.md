@@ -159,3 +159,11 @@
 - El Bresenham de visión ya existía en `VisionComponent`; extraerlo a `static func line_of_sight()` evita dos implementaciones que se desincronicen.
 - `queue_free()` no saca al nodo del grupo `npc` hasta el final del frame; en tests de testigos hay que `remove_child()` antes de liberar o el NPC «fantasma» sigue contando.
 - Orden de avisos: el resultado del delito («Un testigo…» / «Nadie te ha visto.») debe emitirse el último; si no, el toast de «Robado: …» lo tapa y el jugador no sabe si le vieron.
+
+## Interior visible desde fuera (K1.5-D15)
+- «No veo el interior hasta entrar» no se arregla solo con el shader: D13 cortaba únicamente cuando el edificio **tapaba** al jugador (caras norte/oeste). Desde la fachada o el este la casa seguía opaca. El requisito de conocer el interior exige abrir el corte por **proximidad** desde cualquier cara, no solo por oclusión.
+- La distancia se mide desde el borde de la huella en celdas (`NEAR_REVEAL_CELLS = 2.5`), no desde el centro: una casa alargada debe abrirse igual de cerca por cualquier lado. Un radio excesivo abre edificios vecinos; con casa y bar separados por ~8 celdas, 2,5 no solapa.
+- El cono de visión sigue tapando el contenido interior aunque el edificio esté cortado: las paredes bloquean `has_edge_line_of_sight` y las celdas quedan en memoria/negro. Hay que marcar la huella revelada como `_visible_now` en `PerceptionSystem`; `FloorManager.get_reveal_footprint()` devuelve la del edificio ocupado o del cortado.
+- Revelar la huella entera (no solo lo que cae en el cono) es lo que hace legible la distribución desde la calle. Hay que limitarlo a la huella activa para no revelar casas lejanas ni romper la memoria del resto del mundo.
+- Los tests de percepción que colocan al jugador en una esquina (p. ej. `(0,0)`) pueden caer ahora dentro del radio de revelado y alterar la memoria; mover la posición de prueba a una zona realmente lejana.
+- Añadir `far` a las sondas: comprobar que al alejarse el corte se apaga, vuelven tejado y planta alta y la visibilidad baja a memoria evita un «cutaway pegado» permanente.

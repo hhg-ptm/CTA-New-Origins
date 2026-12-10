@@ -2,38 +2,40 @@
 
 ## Tarea actual
 
-**K2.1 — Crimen, testigos y economía** — en curso (2026-12-10). El usuario
-eligió K2.1 tras cerrar K1.5-D14. Cuatro subtareas: **K2.1a** dinero
-centralizado + HUD (implementada), **K2.1b** testigos y denuncia
-(implementada), **K2.1c** precios dinámicos, **K2.1d** integración visible.
+**K1.5-D15 — Ver el interior desde fuera sin entrar** — implementado el
+2026-12-10, pendiente de validación visual del usuario. El usuario confirmó que
+D13 se acercaba, pero el interior no se percibía desde fuera («solo cuando el
+personaje ve las cosas aparecen en pantalla»). D15 abre el cutaway por
+**proximidad desde cualquier cara** (`InteriorZone.is_revealable()`, 2,5 celdas
+desde el borde de la huella), no solo cuando el edificio tapa al jugador, y
+conserva el corte de D13 y el fundido de sprites de D14. Además,
+`PerceptionSystem` marca la huella revelada como visible: el mobiliario no
+depende del cono de visión ni de la memoria. Solo se revela el edificio activo;
+las casas vecinas quedan intactas.
 
-K2.1a: `GameState` es la única fuente de dinero (`_money` redondeado a
-céntimos, señal `money_changed(amount, delta)`, `can_afford/spend/earn`).
-Tienda, multa y arresto cobran/pagan por esa vía; una compra sin saldo no
-entrega el artículo. HUD arriba-centro (bajo los avisos) con **Dinero** siempre
-y **Buscado: ★…** cuando hay delito.
+Evidencia D15: V3-R12 ampliado (**152/0** en K1.4), K1.5 **44/0**,
+`tools/verify.ps1` **ALL PASS**, 0 `SCRIPT ERROR` en 27 runners. Sonda:
+delante/este/detrás `near=true`, `slice=true`, tejado `0.0`, planta alta oculta,
+`vis(casa)=1.00`; lejos `near=false`, corte apagado y memoria `0.42`; bar desde
+la calle con interior visible y casa vecina intacta. FPS 60. Informe:
+`reports/K1.5-D15-interior-visible/REPORT.md`.
 
-K2.1b: `CrimeManager.commit_crime()` solo sube la búsqueda si un NPC del grupo
-`npc` está en la misma planta, a ≤320 px y con línea de visión real contra
-`EdgeGrid`; sin testigos avisa «Nadie te ha visto.» y no denuncia. El robo de
-tienda usa esta vía; `VisionComponent.line_of_sight()` es estático y el mundo
-instala el proveedor de LoS. `RestrictedZone` sigue como alarma directa.
+**K2.1 — Crimen, testigos y economía** — en curso (2026-12-10). Cuatro
+subtareas: **K2.1a** dinero centralizado + HUD (implementada), **K2.1b** testigos
+y denuncia (implementada), **K2.1c** precios dinámicos, **K2.1d** integración
+visible. K2.1a: `GameState` es la única fuente de dinero (`money_changed`,
+`can_afford/spend/earn`); tienda, multa y arresto pasan por ahí. K2.1b:
+`CrimeManager.commit_crime()` solo sube la búsqueda con un NPC del grupo `npc`
+en la misma planta, a ≤320 px y con línea de visión real contra `EdgeGrid`.
 
-Evidencia K2.1a+b: `phaseK2_1_test_runner` **53/0** (33 al cerrar K2.1a; nuevo
-runner en `verify.ps1`), phase11 9/0, phase12 11/0, K1.5 44/0. Mutaciones:
-`spend()` sin control de saldo **30/3**; `commit_crime()` denunciando siempre
-**40/13**. Sondas: HUD 50.00 → 12.50 + ★★★ y compra 12.50 → 11.70 (stock
-6 → 5); con testigo `wanted=1`/`Buscado: ★`, sin testigo `wanted=0`. Capturas
-en `user://economy_*.png` y `user://witness_*.png`. Informe:
-`reports/K2.1-crimen-economia/REPORT.md`.
+Evidencia K2.1a+b: `phaseK2_1_test_runner` **53/0**, phase11 9/0, phase12 11/0,
+K1.5 44/0. Mutaciones: `spend()` sin control de saldo **30/3**; denunciar siempre
+**40/13**. Informe: `reports/K2.1-crimen-economia/REPORT.md`.
 
-No verificado: sondas con teletransporte, no caminando; persecución/arresto solo
-en tests headless; los testigos no evalúan el cono de orientación del NPC.
-
-El cutaway **K1.5-D14 quedó cerrado y aprobado** (5/5 sí; la puerta se ve
-cortada a la altura del zócalo y se acepta). D13 falló en la pregunta 3 y D14
-corrigió la ventana que flotaba y los sprites opacos del cutaway interior.
-Informe: `reports/K1.5-D14-cutaway-puertas/REPORT.md`.
+No verificado (común): sondas con teletransporte, no caminando; sensación de lag
+en tiempo real; testigos sin cono de orientación del NPC; casas del chunk OSM
+aún sin interiores (K4). El cutaway **K1.5-D14 quedó cerrado y aprobado** (5/5
+sí); D15 añade la lectura del interior desde la calle.
 
 ---
 
@@ -161,9 +163,10 @@ Informe: `reports/K1.5-D14-cutaway-puertas/REPORT.md`.
 1. **No borrar legacy K1.3d** hasta aprobación explícita V3 (puerta visual). Interruptor `KEY_7` queda.
 2. **Occlusion cutaway (K1.4-V3-R13) APROBADO** — D13 corta con un plano
    horizontal real (25 % inferior) y D14 corrige los sprites: puertas/ventanas
-   acompañan el fundido interior y la ventana se oculta en el corte exterior
-   (no cabe en el zócalo). La puerta se ve cortada a la altura del zócalo y el
-   usuario lo acepta como correcto. D12 queda como antecedente.
+   acompañan el fundido interior y la ventana se oculta en el corte exterior.
+   D15 añade apertura por proximidad desde cualquier cara (2,5 celdas) y hace
+   que la percepción considere visible el interior revelado, para poder leerlo
+   antes de entrar. D12 queda como antecedente.
 3. **CharacterViewport pool** con LOD real: NPC lejos (>680 px) usan sprites
    8-dir pre-renderizados y devuelven el viewport; cerca (<560 px) vuelven al
    render 3D en vivo. `SPRITE_SCALE=0.85` (~102 px) con pies anclados.
@@ -175,9 +178,11 @@ Informe: `reports/K1.5-D14-cutaway-puertas/REPORT.md`.
 
 ## PRÓXIMA ACCIÓN REQUERIDA
 
-**K2.1c — Precios dinámicos** (ver `reports/LATEST.md`): el precio sube al
-agotarse el stock y baja al reponerse, visible en la tienda. Después, K2.1d
-integración visible. No hay gate de usuario entre subtareas; el bloque K2.1 se
-reportará al cerrar las cuatro.
+**Validación visual K1.5-D15** (ver `reports/LATEST.md`): responder 5 preguntas
+sí/no sobre ver el interior de casa y bar desde fuera antes de entrar, el cierre
+al alejarse y la independencia del cono de visión. Después sigue **K2.1c —
+Precios dinámicos** (el precio sube al agotarse el stock y baja al reponerse,
+visible en la tienda) y K2.1d integración. Si D15 pide más matices, se abre D16
+sin tocar nada más.
 
 La limpieza legacy K1.3d sigue condicionada a aprobación explícita de V3.

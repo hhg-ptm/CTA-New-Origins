@@ -157,7 +157,7 @@ func _test_world_integration() -> void:
 	await get_tree().physics_frame
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
 	_check(roof.modulate.a < 0.05, "Entrar en una habitación de planta baja desvanece el tejado superior")
-	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, 0)))
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(-2, 6)))
 	await get_tree().physics_frame
 	for _frame in range(18):
 		await get_tree().process_frame
@@ -600,7 +600,7 @@ func _test_world_integration() -> void:
 		for _frame in range(3):
 			await get_tree().process_frame
 		perception.refresh_ambient_darkness()
-		player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, 0)))
+		player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(-2, 6)))
 		player.velocity = Vector2.ZERO
 		for _frame in range(3):
 			await get_tree().physics_frame
@@ -755,41 +755,82 @@ func _test_world_integration() -> void:
 			and bool(cutaway_mat.get_shader_parameter("slice_enabled")),
 		"La esquina noreste también corta el edificio"
 	)
-	# Delante de la fachada no hay oclusión ni corte.
+	# D15: delante de la fachada ya no hace falta entrar para ver el interior.
+	# El edificio no tapa al jugador (no hay oclusión), pero al estar cerca se
+	# abre en corte por proximidad. El interior se revela también en la máscara
+	# de percepción para que los muebles no dependan del cono de visión.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, 0)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(ground_zone.fade_duration + 0.1).timeout
-	_check(not ground_zone.is_occluding_player(player), "Delante de la fachada la zona no detecta oclusión")
+	if perception != null:
+		perception.force_update()
+	_check(not ground_zone.is_occluding_player(player), "Delante de la fachada el edificio no tapa al jugador")
+	_check(ground_zone.is_revealable(player), "Delante de la fachada el edificio se abre por proximidad (D15)")
 	_check(
-		not bool(cutaway_mat.get_shader_parameter("slice_enabled")),
-		"Delante de la fachada la casa se ve entera"
+		bool(cutaway_mat.get_shader_parameter("slice_enabled")),
+		"Delante de la fachada también se corta para poder ver el interior sin entrar"
 	)
 	_check(
-		not bool(roof_mat.get_shader_parameter("occlusion_mask_enabled"))
-			and floor_one.ground_layer.visible and floor_one.y_sort_root.visible,
-		"Delante de la fachada vuelve el tejado y la planta alta"
-	)
-	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Delante de la fachada los muros siguen opacos")
-	_check(
-		house_door != null and house_door.get_node("Sprite2D").visible,
-		"La puerta vuelve a verse al salir del corte"
+		bool(roof_mat.get_shader_parameter("occlusion_mask_enabled"))
+			and float(roof_mat.get_shader_parameter("occlusion_visible")) == 0.0,
+		"Delante de la fachada el tejado se oculta sobre su huella"
 	)
 	_check(
-		house_window != null and house_window.get_node("Sprite2D").visible,
-		"La ventana vuelve a verse al salir del corte"
+		not floor_one.ground_layer.visible and not floor_one.y_sort_root.visible,
+		"Delante de la fachada la planta alta no tapa el interior de la baja"
 	)
-	# Desde el este el jugador está por delante del edificio, no detrás.
+	_check(
+		house_window != null and not house_window.get_node("Sprite2D").visible,
+		"La ventana también se oculta en el corte por proximidad"
+	)
+	_check(
+		perception != null and perception.get_cell_visibility(Vector2i(3, -3)) > 0.99,
+		"El interior de la casa se considera visible desde fuera sin haber entrado"
+	)
+	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Delante de la fachada los muros no usan el recorte interior")
+	_check(
+		house_door != null and not house_door.get_node("Sprite2D").visible,
+		"La puerta se oculta también en el corte por proximidad"
+	)
+	# Desde el este el jugador tampoco queda tapado, pero el edificio sigue
+	# estando cerca y debe abrirse igualmente.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(7, -3)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(0.25).timeout
 	_check(
-		not ground_zone.is_occluding_player(player)
-			and not bool(cutaway_mat.get_shader_parameter("slice_enabled")),
-		"Desde el este no se corta la casa"
+		not ground_zone.is_occluding_player(player) and ground_zone.is_revealable(player),
+		"Desde el este el edificio se abre por proximidad aunque no tape al jugador"
+	)
+	_check(
+		bool(cutaway_mat.get_shader_parameter("slice_enabled")),
+		"Desde el este también se corta para ver el interior"
+	)
+	# Lejos de la casa el corte se cierra y vuelve a verse entera.
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, 6)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(0.25).timeout
+	_check(
+		not ground_zone.is_revealable(player) and not bool(cutaway_mat.get_shader_parameter("slice_enabled")),
+		"Lejos de la casa el corte por proximidad se desactiva"
+	)
+	_check(
+		not bool(roof_mat.get_shader_parameter("occlusion_mask_enabled"))
+			and floor_one.ground_layer.visible and floor_one.y_sort_root.visible,
+		"Lejos de la casa vuelven el tejado y la planta alta"
+	)
+	_check(
+		house_door != null and house_door.get_node("Sprite2D").visible,
+		"La puerta vuelve a verse al cerrarse el corte"
+	)
+	_check(
+		house_window != null and house_window.get_node("Sprite2D").visible,
+		"La ventana vuelve a verse al cerrarse el corte"
 	)
 	# El bar se detecta por su cuenta; la casa vecina sigue visible y entera.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(-11, -7)))
@@ -812,6 +853,25 @@ func _test_world_integration() -> void:
 		floor_one.ground_layer.visible and floor_one.y_sort_root.visible
 			and not bool(roof_mat.get_shader_parameter("occlusion_mask_enabled")),
 		"El bar no oculta la casa vecina ni su planta alta"
+	)
+	# D15: el bar también se abre desde la calle (este) sin necesidad de entrar.
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(-6, -2)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(bar_zone.fade_duration + 0.1).timeout
+	_check(
+		bar_zone.is_revealable(player) and not ground_zone.is_revealable(player),
+		"Desde la calle solo se abre el bar cercano, no la casa"
+	)
+	_check(
+		bool(cutaway_mat.get_shader_parameter("slice_enabled"))
+			and bool(bar_roof_mat.get_shader_parameter("occlusion_mask_enabled")),
+		"El bar cercano se corta y oculta su tejado para enseñar el interior"
+	)
+	_check(
+		floor_one.ground_layer.visible and not bool(roof_mat.get_shader_parameter("occlusion_mask_enabled")),
+		"El bar cercano no toca el tejado ni la planta alta de la casa"
 	)
 	# Dentro de la casa manda el recorte de interiores y el cutaway se apaga.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, -3)))

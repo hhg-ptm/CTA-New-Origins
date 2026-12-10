@@ -1,12 +1,14 @@
 extends Node2D
-## Sonda visual de oclusión: coloca al jugador detrás de la casa y del bar para
-## comprobar si el edificio lo tapa y qué partes se funden.
+## Sonda visual de oclusión: coloca al jugador cerca/detrás de la casa y del bar
+## para comprobar si el edificio lo tapa, si se abre en corte y qué partes se
+## funden. D15: debe verse el interior desde la calle sin haber entrado.
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main/main.tscn")
 
 var _world: Node
 var _player: PlayerController
 var _floor_zero: FloorLevel
+var _perception: PerceptionSystem
 
 
 func _ready() -> void:
@@ -23,6 +25,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	_player = _world.get_player() as PlayerController
 	_floor_zero = _world.get("_floor_0") as FloorLevel
+	_perception = _world.get_node_or_null("Perception") as PerceptionSystem
 	if _player == null or _floor_zero == null:
 		push_error("[OcclusionProbe] jugador o planta no disponible")
 		get_tree().quit(1)
@@ -32,10 +35,13 @@ func _ready() -> void:
 	await get_tree().create_timer(0.5).timeout
 	await _shot("front", Vector2i(3, 0))
 	await _measure_fps("front", 2.0)
+	await _shot("street_east", Vector2i(7, -3))
 	await _shot("behind_north", Vector2i(3, -6))
 	await _measure_fps("behind_north", 2.0)
 	await _shot("behind_west", Vector2i(-1, -3))
 	await _shot("behind_ne", Vector2i(8, -6))
+	await _shot("far", Vector2i(0, 6))
+	await _shot("bar_street", Vector2i(-6, -2))
 	await _shot("bar_behind", Vector2i(-11, -8))
 	await _shot("inside", Vector2i(3, -3))
 	get_tree().quit()
@@ -55,14 +61,18 @@ func _shot(label: String, cell: Vector2i) -> void:
 		cam.reset_smoothing()
 	await get_tree().create_timer(0.35).timeout
 
+	if _perception != null:
+		_perception.force_update()
+
 	var zones: Array = get_tree().get_nodes_in_group(&"interior_zones")
 	var report: Array[String] = []
 	for node: Node in zones:
 		var zone: InteriorZone = node as InteriorZone
 		if zone == null or zone.floor_index != 0:
 			continue
-		report.append("%s occ=%s hit=%s" % [
+		report.append("%s occ=%s hit=%s near=%s" % [
 			zone.name, str(zone.is_occupied()), str(zone.is_occluding_player(_player)),
+			str(zone.is_revealable(_player)),
 		])
 	var floor_one: FloorLevel = _world.get("_floor_1") as FloorLevel
 	var roof_alpha: float = 1.0
@@ -87,12 +97,14 @@ func _shot(label: String, cell: Vector2i) -> void:
 	var actual_cell: Vector2i = _floor_zero.ground_layer.local_to_map(
 		_floor_zero.ground_layer.to_local(_player.global_position)
 	)
+	var interior_vis: float = _perception.get_cell_visibility(Vector2i(3, -3)) if _perception != null else -1.0
+	var bar_interior_vis: float = _perception.get_cell_visibility(Vector2i(-9, -3)) if _perception != null else -1.0
 	var cam_node: Camera2D = get_viewport().get_camera_2d()
 	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * _player.global_position
 	var cam_center: Vector2 = cam_node.get_screen_center_position() if cam_node != null else Vector2.ZERO
-	print("[OcclusionProbe] %s cell=%s actual=%s pos=%s screen=%s cam_center=%s zones=%s roof_a=%.2f slice(wall=%s height_mode=%s keep=%s) roof_mask=%s/%s upper_floor_visible=%s" % [
+	print("[OcclusionProbe] %s cell=%s actual=%s pos=%s screen=%s cam_center=%s zones=%s vis(house)=%.2f vis(bar)=%.2f roof_a=%.2f slice(wall=%s height_mode=%s keep=%s) roof_mask=%s/%s upper_floor_visible=%s" % [
 		label, str(cell), str(actual_cell), str(_player.global_position), str(screen_pos), str(cam_center),
-		str(report), roof_alpha, str(wall_slice), str(wall_height_mode), str(wall_keep),
+		str(report), interior_vis, bar_interior_vis, roof_alpha, str(wall_slice), str(wall_height_mode), str(wall_keep),
 		str(roof_mask), str(roof_visible), str(upper_visible),
 	])
 	var img: Image = get_viewport().get_texture().get_image()
