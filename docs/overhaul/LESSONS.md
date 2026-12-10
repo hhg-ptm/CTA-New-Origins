@@ -144,3 +144,4 @@
 - La curva debe usar la **base real de la pieza de muro** (N/W: centro + (±32,−16); S/E: centro + (±32,+16)), no el centro de la celda; así el sprite y su pared se funden a la vez.
 - Al apagar el cutaway (salir o cambiar de planta) hay que restaurar la opacidad en el mismo sitio (`_sync_cutaway`), porque esa planta puede dejar de recibir actualizaciones del jugador.
 - Los tests nuevos deben mutarse: quitar el fundido y la ocultación de la ventana produjo 139/2 con los FAIL esperados, lo que demuestra que las comprobaciones no son decorativas.
+- Comportamiento **aceptado** en la validación D14: la puerta del edificio cortado se ve **cortada a la altura del zócalo**, no como un hueco vacío. No es un defecto: el sprite de altura completa flotaría y ocultarlo del todo dejaba un hueco sin lectura. No «arreglarlo» sin una decisión nueva del usuario.

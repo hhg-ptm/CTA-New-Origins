@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-10
 HEAD de partida: `8a7136e` (K1.5-D13)
-Estado: implementado, probado y pendiente de revalidación visual del usuario.
+Estado: cerrado y aprobado por el usuario el 2026-12-10 (5/5 sí).
 
 ## 1. Origen
 
@@ -89,3 +89,9 @@ Sonda regenerada e inspeccionada:
 4. Al salir de la casa, ¿vuelven a verse opacas con normalidad?
 5. ¿Se mantiene la fluidez y el resto del cutaway (casa cerrada, jugador
    visible) como en D13?
+
+## 7. Validación del usuario (D14 cerrado)
+
+Respuestas: **1 sí, 2 sí, 3 sí, 4 sí, 5 sí**. Matiz en la 1: el usuario ve la
+puerta **cortada a la altura del zócalo**, no un hueco vacío, y lo acepta como
+correcto. D14 cierra el cutaway; no se abre D15.

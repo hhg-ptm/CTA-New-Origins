@@ -1,82 +1,54 @@
-# Última actualización: K1.5-D14 — Puertas/ventanas sin flotar en el cutaway
+# Última actualización: K1.5-D14 CERRADO — cutaway aprobado
 
 Fecha: 2026-12-10
-HEAD de partida: `8a7136e` (D13)
+HEAD: `188b42c` (D14)
 Informe detallado: `reports/K1.5-D14-cutaway-puertas/REPORT.md`
 
 ---
 
-## Validación de D13 (respuesta del usuario)
+## Validación D14 (respuesta del usuario)
 
-1. Casa cerrada por cuatro paredes bajas — **sí**
-2. Jugador visible detrás de casa/bar — **sí**
-3. La puerta ya no flota — **no**
-4. Lateral oeste y bar sin afectar al vecino — **sí**
-5. Fluidez e interior — **sí**
+1. Detrás de la casa, hueco de la puerta dentro del zócalo — **sí**
+   (aclaración: se ve la puerta cortada a la altura del zócalo, no un hueco
+   vacío; el usuario lo acepta como correcto).
+2. La ventana ya no flota sobre el muro bajo — **sí**
+3. Dentro de la casa, puerta y ventanas se funden con la pared — **sí**
+4. Al salir recuperan su opacidad — **sí**
+5. Fluidez y resto del cutaway como en D13 — **sí**
 
-D13 no se cierra por la pregunta 3. D14 corrige lo que la medición demuestra.
+**D14 cerrado. El cutaway queda aprobado** (casa cerrada por cuatro paredes
+bajas, jugador visible, puertas/ventanas sin flotar). No se abre D15.
 
-## Qué se encontró (medido, no supuesto)
+## Decisión de diseño registrada
 
-- **El hueco de la puerta en la oclusión exterior ya estaba bien**: 48 px de
-  hueco sobre 48 px de zócalo, alineados en `behind_north` y `bar_behind`.
-- **La ventana sí flotaba** en el corte exterior: su sprite mide 96 px y el
-  zócalo ~52 px. El informe D13 decía que cabía; no cabía.
-- **Dentro de la casa** el muro delantero se funde a 14 %, pero la puerta y las
-  ventanas son sprites aparte y seguían **opacas**, así que parecían flotar
-  sobre una pared casi invisible.
+La puerta del edificio cortado se dibuja **cortada a la altura del zócalo**, no
+como hueco negro. Es el comportamiento esperado y aceptado: el sprite de puerta
+es de altura completa y quedaría flotando; ocultarlo del todo dejaba un hueco
+sin lectura. Queda anotado en `docs/overhaul/LESSONS.md` para no tratarlo como
+defecto en el futuro.
 
-## Qué cambió
-
-- `DoorInteractable` y `WindowInteractable` acompañan el fundido del cutaway
-  interior con `set_cutaway_fade(alpha)` (misma curva que el shader).
-- `WindowInteractable` oculta su sprite durante la oclusión exterior, como la
-  puerta; la pieza de muro ya dibuja el hueco.
-- `FloorLevel` calcula la base real de la pieza de muro (N/W a media celda,
-  S/E en la celda vecina) y restaura la opacidad al salir o cambiar de planta.
-- Tests V3-R13 nuevos (4 comprobaciones).
-
-## Evidencia de esta ejecución
+## Evidencia de esta ejecución (D14)
 
 - `phaseK1_4_test_runner`: **141 passed, 0 failed** (antes 137).
 - `phaseK1_5_test_runner`: **44 passed, 0 failed**.
 - `tools/verify.ps1`: **VERIFY: ALL PASS** (27 runners + smoke).
-- Mutación (quitar los dos arreglos): **139 passed, 2 failed**, con los dos
-  FAIL nuevos. Los tests demuestran el fallo.
-- Sonda regenerada: sin ventana flotante detrás; puerta/ventanas translúcidas
-  dentro; bar y fachada sin regresiones.
+- Mutación (quitar los dos arreglos): **139 passed, 2 failed** con los FAIL
+  esperados.
+- Sonda `_occlusion_probe`: sin ventana flotante detrás; puerta/ventanas
+  translúcidas dentro; bar y fachada sin regresiones.
 
-## Validación visual (responder sí/no)
+## Siguiente bloque (elegir)
 
-1. ¿Al pasar por detrás de la casa ves el hueco de la puerta dentro del zócalo,
-   sin una puerta entera flotando encima?
-2. ¿La ventana de esa pared ya no aparece flotando sobre el muro bajo?
-3. ¿Al entrar en la casa, la puerta y las ventanas del muro delantero se funden
-   con la pared en vez de quedar opacas?
-4. ¿Al salir de la casa vuelven a verse opacas con normalidad?
-5. ¿Se mantiene la fluidez y el resto del cutaway (casa cerrada, jugador
-   visible) como en D13?
+- **A. Diseño definitivo de personajes** (aplazado por el usuario): modelo/arte
+  final del jugador y NPCs, variantes de ropa y LOD 8-dir.
+- **B. K2.1 — CrimeManager + Economía**: delitos, testigos, dinero y precios
+  dinámicos.
 
-## Cómo validar
-
-1. `godot --path src` y F5 (o abrir el proyecto).
-2. Rodear la casa por detrás (norte) y por el lateral oeste; fijarse en la
-   puerta y la ventana de la fachada sur.
-3. Entrar en la casa y mirar el muro delantero: puerta y ventanas deben verse
-   translúcidas, no opacas.
-4. Salir y comprobar que recuperan su aspecto normal.
-5. Repetir detrás del bar.
+Sin respuesta del usuario no se toca código nuevo.
 
 ## Pendiente / no verificado
 
 - Input físico real de teclado/ratón (las capturas usan teletransporte).
 - Fluidez caminando en tiempo real (la sonda da ~60 FPS).
 - Puertas/ventanas con `wall_side = AUTO` fuera del mundo de prueba.
-- Diseño definitivo de personajes (aplazado por el usuario).
-- Si la validación pide más matices, se abre D15; no se toca nada más hasta
-  la respuesta.
-
----
-
-Si las 5 respuestas son «sí», D14 cierra el cutaway y el siguiente bloque es el
-**diseño definitivo de personajes** (aplazado) o **K2.1**, según elija el usuario.
+- Limpieza legacy K1.3d: sigue condicionada a aprobación explícita de V3.

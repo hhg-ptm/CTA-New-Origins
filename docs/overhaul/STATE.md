@@ -2,19 +2,23 @@
 
 ## Tarea actual
 
-**K1.5-D14 — Puertas y ventanas sin flotar en el cutaway** — implementado el
-2026-12-10, pendiente de revalidación visual. D13 se validó con 1 sí, 2 sí,
-3 no, 4 sí, 5 sí: el corte por altura (casa cerrada, jugador visible, lateral,
-bar, fluidez) funciona, pero la pregunta 3 falló. La medición de píxeles
-localizó dos causas reales: (1) el **hueco de la puerta en la oclusión exterior
-ya estaba bien** (48 px de hueco sobre 48 px de zócalo), pero la **ventana** no
-cabe en el zócalo (sprite de 96 px) y flotaba; (2) dentro de la casa el muro
-delantero se funde a 14 % y la **puerta y las ventanas**, al ser sprites
-aparte, seguían opacas y parecían flotar. D14 hace que `DoorInteractable` y
-`WindowInteractable` acompañen el fundido interior (`set_cutaway_fade`, misma
-curva que el shader) y oculta la ventana durante la oclusión exterior, como la
-puerta. `FloorLevel` usa la base real de la pieza de muro (N/W a media celda,
-S/E en la celda vecina) y restaura la opacidad al salir o cambiar de planta.
+**K1.5-D14 CERRADO — cutaway aprobado** (2026-12-10). Validación del usuario:
+1 sí (puerta cortada a la altura del zócalo, aceptado), 2 sí, 3 sí, 4 sí, 5 sí.
+La puerta del edificio cortado se dibuja **cortada a la altura del zócalo**, no
+como hueco vacío: es el comportamiento esperado y aceptado.
+
+D13 se validó con 1 sí, 2 sí, 3 no, 4 sí, 5 sí: el corte por altura (casa
+cerrada, jugador visible, lateral, bar, fluidez) funcionaba, pero la pregunta 3
+falló. La medición de píxeles localizó dos causas reales: (1) el **hueco de la
+puerta en la oclusión exterior ya estaba bien** (48 px de hueco sobre 48 px de
+zócalo), pero la **ventana** no cabe en el zócalo (sprite de 96 px) y flotaba;
+(2) dentro de la casa el muro delantero se funde a 14 % y la **puerta y las
+ventanas**, al ser sprites aparte, seguían opacas y parecían flotar. D14 hace
+que `DoorInteractable` y `WindowInteractable` acompañen el fundido interior
+(`set_cutaway_fade`, misma curva que el shader) y oculta la ventana durante la
+oclusión exterior, como la puerta. `FloorLevel` usa la base real de la pieza de
+muro (N/W a media celda, S/E en la celda vecina) y restaura la opacidad al
+salir o cambiar de planta.
 
 Evidencia: V3-R13 (**141/0** en K1.4, antes 137), K1.5 **44/0**,
 `tools/verify.ps1` **ALL PASS** (27 runners + smoke). Mutación de los dos
@@ -23,7 +27,8 @@ flotante detrás, puerta/ventanas translúcidas dentro, sin regresiones en bar n
 fachada. Informe: `reports/K1.5-D14-cutaway-puertas/REPORT.md`.
 
 No verificado: input físico real, fluidez caminando y `wall_side = AUTO` fuera
-del mundo de prueba. Si la validación pide más matices, se abre D15.
+del mundo de prueba. El cutaway no pide más matices (D15 no se abre). El
+siguiente bloque lo elige el usuario: diseño definitivo de personajes o K2.1.
 
 ---
 
@@ -40,14 +45,14 @@ del mundo de prueba. Si la validación pide más matices, se abre D15.
 | Módulo | Estado | Archivos principales | Lines | Tests | Dependencias |
 |--------|--------|---------------------|-------|-------|--------------|
 | **Core isométrico** | ✅ | `iso_math.gd`, `iso_config.gd`, `iso_tileset_factory.gd` | ~400 | K1.3a-ter 53/0 | — |
-| **EdgeGrid + RoomGrid** | ✅ | `edge_grid.gd`, `room_grid.gd`, `edge_pathfinder.gd` | ~650 | K1.3b 25/0, K1.3c 66/0, K1.4 137/0 | Core |
+| **EdgeGrid + RoomGrid** | ✅ | `edge_grid.gd`, `room_grid.gd`, `edge_pathfinder.gd` | ~650 | K1.3b 25/0, K1.3c 66/0, K1.4 141/0 | Core |
 | **Muros/aristas (render)** | ✅ | `wall_texture_factory.gd`, `wall_edge_renderer.gd`, `ground_texture_factory.gd` | ~600 | K1.3b 25/0 | EdgeGrid |
 | **Colisión aristas** | ✅ | `edge_collision_layer.gd` | ~130 | K1.3c 66/0 | EdgeGrid |
-| **FloorManager** | ✅ | `floor_manager.gd`, `floor_level.gd` | ~800 | K1.4 137/0 | RoomGrid, EdgeGrid |
-| **Escaleras/transiciones** | ✅ | `stairs.gd` | ~350 | K1.4 137/0 | FloorManager |
+| **FloorManager** | ✅ | `floor_manager.gd`, `floor_level.gd` | ~800 | K1.4 141/0 | RoomGrid, EdgeGrid |
+| **Escaleras/transiciones** | ✅ | `stairs.gd` | ~350 | K1.4 141/0 | FloorManager |
 | **Interiores/ChunkStreamer** | ✅ | `interior_zone.gd`, `interior_generator.gd`, `chunk_streamer.gd`, `legacy_wall_adapter.gd` | ~700 | K1.3e 14/0 | EdgeGrid, RoomGrid |
 | **LightGrid + DayNight** | ✅ | `light_renderer.gd`, `light_grid.gd`, `day_night_cycle.gd` | ~550 | K1.5 | EdgeGrid |
-| **PerceptionSystem** | ✅ | `perception_system.gd`, `vision_component.gd`, `field_of_view.gd` | ~550 | K1.5, K1.4 137/0 | LightGrid, EdgeGrid |
+| **PerceptionSystem** | ✅ | `perception_system.gd`, `vision_component.gd`, `field_of_view.gd` | ~550 | K1.5, K1.4 141/0 | LightGrid, EdgeGrid |
 | **CharacterViewport (3D→2D)** | ✅ | `character_viewport.gd`, `character_viewport_pool.gd` | ~450 | K1.6 | — |
 | **PostProcess** | ✅ | `post_process.gd`, `post_process.gdshader` | ~240 | K1.7 | — |
 | **HUD + UI** | ✅ | `hud.gd`, `hud_theme.gd`, `moodle_panel.gd`, `health_panel.gd`, `context_menu.gd`, `action_progress.gd` | ~600 | K1.8, K1.9, K1.5 40/0 | PlayerController |
@@ -69,7 +74,7 @@ del mundo de prueba. Si la validación pide más matices, se abre D15.
 
 | Componente | Qué borrar | Condición | Estimación |
 |------------|------------|-----------|------------|
-| `FloorLevel.walls_layer` | TileMapLayer legacy + colisión | V3 aprobada + tests K1.4 137/0 | 1 sesión |
+| `FloorLevel.walls_layer` | TileMapLayer legacy + colisión | V3 aprobada + tests K1.4 141/0 | 1 sesión |
 | `FloorLevel` legacy draw | `walls_layer.visible = not enabled` en `set_edge_walls_enabled` | V3 aprobada | 0.5 sesión |
 | `DoorInteractable`/`WindowInteractable` legacy colliders | `_blocker_shape` (StaticBody2D) legacy | V3 aprobada + EdgeCollisionLayer cubre todo | 0.5 sesión |
 | `test_world.gd` modo legacy | `KEY_7` toggle, `set_edge_walls_enabled`, `_wall_edge_renderers`, `_edge_collision_layers`, `_edge_pathfinders` arrays | V3 aprobada | 1 sesión |
@@ -149,11 +154,11 @@ del mundo de prueba. Si la validación pide más matices, se abre D15.
 ## DECISIONES Y RIESGOS CLAVE
 
 1. **No borrar legacy K1.3d** hasta aprobación explícita V3 (puerta visual). Interruptor `KEY_7` queda.
-2. **Occlusion cutaway (K1.4-V3-R13) IMPLEMENTADO, pendiente de validación** —
-   D13 corta con un plano horizontal real (25 % inferior) y D14 corrige los
-   sprites: puertas/ventanas acompañan el fundido interior y la ventana se
-   oculta en el corte exterior (no cabe en el zócalo). D12 queda como
-   antecedente («casi conseguido»).
+2. **Occlusion cutaway (K1.4-V3-R13) APROBADO** — D13 corta con un plano
+   horizontal real (25 % inferior) y D14 corrige los sprites: puertas/ventanas
+   acompañan el fundido interior y la ventana se oculta en el corte exterior
+   (no cabe en el zócalo). La puerta se ve cortada a la altura del zócalo y el
+   usuario lo acepta como correcto. D12 queda como antecedente.
 3. **CharacterViewport pool** con LOD real: NPC lejos (>680 px) usan sprites
    8-dir pre-renderizados y devuelven el viewport; cerca (<560 px) vuelven al
    render 3D en vivo. `SPRITE_SCALE=0.85` (~102 px) con pies anclados.
@@ -165,11 +170,12 @@ del mundo de prueba. Si la validación pide más matices, se abre D15.
 
 ## PRÓXIMA ACCIÓN REQUERIDA
 
-**Revalidación visual K1.5-D14** (ver `reports/LATEST.md`): responder 5
-preguntas sí/no sobre puertas/ventanas en el cutaway (hueco en el zócalo,
-ventana sin flotar, fundido interior, restauración al salir, fluidez).
-Si las cinco son «sí», el cutaway queda cerrado y el siguiente bloque es el
-**diseño definitivo de personajes** (aplazado) o **K2.1**, según elija el
-usuario. Si pide más matices, se abre D15 sin tocar nada más.
+**Elegir el siguiente bloque** (ver `reports/LATEST.md`), sin tocar código
+hasta la respuesta:
+
+- **A. Diseño definitivo de personajes** (aplazado por el usuario): arte final
+  del jugador/NPCs, variantes de ropa y LOD 8-dir.
+- **B. K2.1 — CrimeManager + Economía**: delitos, testigos, dinero y precios
+  dinámicos.
 
 La limpieza legacy K1.3d sigue condicionada a aprobación explícita de V3.
