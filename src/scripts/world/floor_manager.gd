@@ -303,23 +303,20 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 		if occupied == null and zone.is_occupied():
 			occupied = zone
 		if occupied == null and occluding == null and _player != null:
-			# D15: además de «detrás», se abre en corte si el jugador está cerca
-			# de cualquier cara. Así el interior se conoce antes de entrar.
-			if zone.is_occluding_player(_player) or zone.is_revealable(_player):
+			# D17: el edificio solo se abre si de verdad se interpone entre la
+			# cámara y el jugador. Ya no se abre por proximidad: desde la calle
+			# la casa se ve cerrada y su interior no se muestra.
+			if zone.is_occluding_player(_player):
 				occluding = zone
 	var cell: Vector2i = Vector2i.ZERO
 	if occupied != null and _player != null and occupied.ground_layer != null:
 		cell = occupied.ground_layer.local_to_map(occupied.ground_layer.to_local(_player.global_position))
 	# D16: solo se cortan las plantas cuyos muros se cruzan con el sprite. Si la
 	# planta baja no llega a taparlo (el jugador está por encima de sus muros),
-	# solo desaparece la parte de arriba. La apertura por proximidad de D15
-	# mantiene el corte desde la planta baja.
+	# solo desaparece la parte de arriba; la baja se queda cerrada.
 	var occlusion_from: int = -1
 	if occluding != null and _player != null:
-		if occluding.is_occluding_player(_player):
-			occlusion_from = _lowest_covering_floor(occluding)
-		else:
-			occlusion_from = occluding.floor_index
+		occlusion_from = _lowest_covering_floor(occluding)
 	var signature: int = (1 if occupied != null else 0) * 3 + (1 if occluding != null else 0)
 	signature = signature * 131 + _active_floor
 	signature = signature * 131 + cell.x
@@ -345,11 +342,9 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 	_reveal_footprint = Rect2i()
 	if occupied != null:
 		_reveal_footprint = occupied.footprint
-	elif occluding != null:
-		# Al ocultarse la planta de arriba el interior de la baja queda a la
-		# vista desde arriba; se marca como conocido para que el mobiliario no se
-		# apague por el cono de visión (D15).
-		_reveal_footprint = occluding.footprint
+	# D17: desde fuera no se revela nada. El interior solo cuenta como conocido
+	# cuando el jugador está dentro; si el edificio se corta por oclusión, el
+	# mobiliario no se «ilumina» desde la calle.
 	for idx: int in _floors.keys():
 		var level: FloorLevel = _floors[idx]
 		# ¿Esta planta forma parte del edificio que tapa al jugador, desde la
@@ -376,15 +371,26 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 		# el jugador siga dentro de la planta inferior.
 		if level.floor_index == _climb_target:
 			hidden = false
+		# D17: cuando solo desaparece la parte de arriba, el tejado de la primera
+		# planta oculta baja hasta el techo de la planta de abajo. Así el edificio
+		# sigue cerrado (no se ve el interior) y el jugador queda por encima.
+		var roof_cap: bool = hidden and occupied == null and level.floor_index == occlusion_from
 		level.set_floor_hidden(hidden)
 		# Recorte interior: solo dentro del edificio ocupado y en la planta activa
 		level.set_cutaway_enabled(occupied != null and level.floor_index == _active_floor)
 		# Cutaway desde fuera: el tejado desaparece y los muros se cortan con un
 		# plano horizontal; el suelo y el mobiliario se conservan.
-		if occluding_here:
+		if roof_cap:
+			# El tejado no se oculta: se baja para hacer de techo. Sin máscara,
+			# para que quede opaco sobre toda la huella.
+			level.set_occlusion_mask(false)
+			level.set_roof_cap(true)
+		elif occluding_here:
 			level.set_occlusion_mask(true, occluding.footprint, _occlusion_cut_y())
+			level.set_roof_cap(false)
 		else:
 			level.set_occlusion_mask(false)
+			level.set_roof_cap(false)
 
 
 ## Huella cuya interior se está mostrando en corte. PerceptionSystem la usa en

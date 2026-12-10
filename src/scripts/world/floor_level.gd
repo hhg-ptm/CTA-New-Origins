@@ -307,6 +307,21 @@ func set_floor_hidden(hidden: bool) -> void:
 		y_sort_root.visible = shown
 
 
+## Baja el tejado de esta planta hasta la coronación de la planta de abajo:
+## `position.y = 0` lo deja justo encima del suelo de esta planta, es decir, en
+## el techo del piso inferior. Se usa desde fuera (D17) para que, al desaparecer
+## solo la parte de arriba, el edificio quede cerrado con un tejado de verdad en
+## lugar de enseñar la losa y el hueco de la escalera.
+func set_roof_cap(enabled: bool) -> void:
+	if roof_layer == null:
+		return
+	var target_y: float = 0.0 if enabled else -FLOOR_HEIGHT_PX
+	if is_equal_approx(roof_layer.position.y, target_y):
+		return
+	roof_layer.position.y = target_y
+	_apply_occlusion_params()
+
+
 func set_edge_collision_mode(enabled: bool) -> void:
 	edge_collision_mode = enabled
 	if walls_layer != null:

@@ -2,28 +2,32 @@
 
 ## Tarea actual
 
-**K1.5-D16 — Solo desaparece la parte de arriba** — implementado el 2026-12-10,
-pendiente de validación visual del usuario. El usuario confirmó que el interior
-se sigue viendo desde fuera y pidió que, si solo la planta alta tapa al
-personaje, solo desaparezca la parte superior de la casa. `FloorLevel.
-wall_covers_player()` mide qué muros se dibujan por delante del jugador y se
-cruzan con su sprite (110 px); `FloorManager._lowest_covering_floor()` empieza
-el corte en la primera planta que lo tapa de verdad. Si la planta baja no llega,
-se ocultan solo la planta alta y su tejado y la planta baja conserva sus cuatro
-paredes completas, puerta y ventana. Medido: a 1 celda detrás la planta baja sí
-lo oculta (corte completo correcto); a 5 celdas detrás solo la planta alta.
+**K1.5-D17 — El interior ya no se ve desde fuera** — implementado el 2026-12-10,
+pendiente de validación visual del usuario. D15 se había construido sobre una
+mala lectura de un mensaje anterior: se añadió la apertura por **proximidad**
+para «leer» el interior, que es justo lo que el usuario no quiere. D17 la
+retira: `InteriorZone.is_revealable()` y `NEAR_REVEAL_CELLS` desaparecen y
+`FloorManager` solo abre el edificio cuando `is_occluding_player()` (jugador
+detrás). `get_reveal_footprint()` devuelve solo la huella del edificio ocupado,
+así que desde la calle no se revela ni una celda interior. Cuando solo tapa la
+planta alta, `FloorLevel.set_roof_cap()` baja su tejado al techo de la planta
+baja (sin máscara): la casa queda cerrada con su tejado de tejas y el jugador se
+ve detrás. La losa de la planta alta no sirve (deja ver el hueco de la
+escalera).
 
-Evidencia D16: V3-R12 ampliado (**161/0** en K1.4, +9), K1.5 **44/0**, K2.1
-**53/0**, `tools/verify.ps1` **ALL PASS**, mutación **157/4** con los FAIL
-esperados. Sonda: delante/este/detrás `from=0` corte completo; `deep_north`
-`from=1`, planta baja sin cortar, tejado alto oculto; lejos corte apagado.
-FPS 61/60. Informe: `reports/K1.5-D16-solo-parte-arriba/REPORT.md`.
+Evidencia D17: V3-R12 reescrito (**162/0** en K1.4), K1.5 **44/0**, K2.1
+**53/0**; mutaciones `roof_cap=false` y «revelar la huella del oclusor» →
+**1 fail** cada una. Sonda: delante/este/bar desde la calle `slice=false`,
+tejado puesto, `vis=0.00`; a 5 celdas detrás `from=1`, planta baja intacta,
+tejado bajado, `vis=0.00`; pegado a la casa `from=0` corte (límite conocido).
+FPS 59,9/58,8. Informe: `reports/K1.5-D17-interior-oculto/REPORT.md`.
 
-**K1.5-D15 — Ver el interior desde fuera sin entrar** — implementado el
-2026-12-10 (antecedente inmediato). El cutaway se abre por **proximidad desde
-cualquier cara** (`InteriorZone.is_revealable()`, 2,5 celdas desde la huella) y
-`PerceptionSystem` marca la huella revelada como visible, de modo que el
-mobiliario no depende del cono de visión. Se conserva en D16.
+**K1.5-D16 — Solo desaparece la parte de arriba** — implementado el 2026-12-10
+(antecedente). `FloorLevel.wall_covers_player()` mide, pieza a pieza y con el
+Y-sort real, qué muros se dibujan por delante del jugador y se cruzan con su
+sprite (110 px); `FloorManager._lowest_covering_floor()` empieza el corte en la
+primera planta que lo tapa de verdad. Medido: a 1 celda detrás la planta baja sí
+lo oculta; a 5 celdas detrás solo la planta alta. Se conserva en D17.
 
 **K2.1 — Crimen, testigos y economía** — en curso (2026-12-10). Cuatro
 subtareas: **K2.1a** dinero centralizado + HUD (implementada), **K2.1b** testigos

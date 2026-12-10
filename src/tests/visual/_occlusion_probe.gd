@@ -1,7 +1,7 @@
 extends Node2D
 ## Sonda visual de oclusión: coloca al jugador cerca/detrás de la casa y del bar
-## para comprobar si el edificio lo tapa, si se abre en corte y qué partes se
-## funden. D15: debe verse el interior desde la calle sin haber entrado.
+## para comprobar si el edificio lo tapa y qué partes se ocultan. D17: desde la
+## calle la casa se ve cerrada; el interior no debe verse en ningún caso.
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main/main.tscn")
 
@@ -41,6 +41,8 @@ func _ready() -> void:
 	await _shot("behind_west", Vector2i(-1, -3))
 	await _shot("behind_ne", Vector2i(8, -6))
 	await _shot("deep_north", Vector2i(0, -10))
+	await _shot("deep_mid", Vector2i(3, -8))
+	await _shot("deep_far", Vector2i(3, -9))
 	await _shot("far", Vector2i(0, 6))
 	await _shot("bar_street", Vector2i(-6, -2))
 	await _shot("bar_behind", Vector2i(-11, -8))
@@ -71,9 +73,8 @@ func _shot(label: String, cell: Vector2i) -> void:
 		var zone: InteriorZone = node as InteriorZone
 		if zone == null or zone.floor_index != 0:
 			continue
-		report.append("%s occ=%s hit=%s near=%s" % [
+		report.append("%s occ=%s hit=%s" % [
 			zone.name, str(zone.is_occupied()), str(zone.is_occluding_player(_player)),
-			str(zone.is_revealable(_player)),
 		])
 	var floor_one: FloorLevel = _world.get("_floor_1") as FloorLevel
 	var roof_alpha: float = 1.0
@@ -95,6 +96,7 @@ func _shot(label: String, cell: Vector2i) -> void:
 		roof_mask = roof_mat.get_shader_parameter("occlusion_mask_enabled")
 		roof_visible = roof_mat.get_shader_parameter("occlusion_visible")
 	var upper_visible: bool = floor_one != null and floor_one.ground_layer != null and floor_one.ground_layer.visible
+	var upper_ysort: bool = floor_one != null and floor_one.y_sort_root != null and floor_one.y_sort_root.visible
 	var actual_cell: Vector2i = _floor_zero.ground_layer.local_to_map(
 		_floor_zero.ground_layer.to_local(_player.global_position)
 	)
@@ -105,10 +107,10 @@ func _shot(label: String, cell: Vector2i) -> void:
 	var cam_center: Vector2 = cam_node.get_screen_center_position() if cam_node != null else Vector2.ZERO
 	var manager: FloorManager = _world.get("_floor_manager") as FloorManager
 	var occlusion_from: int = manager.get_occlusion_from() if manager != null else -99
-	print("[OcclusionProbe] %s cell=%s actual=%s pos=%s screen=%s cam_center=%s zones=%s vis(house)=%.2f vis(bar)=%.2f roof_a=%.2f slice(wall=%s height_mode=%s keep=%s) roof_mask=%s/%s upper_floor_visible=%s from=%d" % [
+	print("[OcclusionProbe] %s cell=%s actual=%s pos=%s screen=%s cam_center=%s zones=%s vis(house)=%.2f vis(bar)=%.2f roof_a=%.2f slice(wall=%s height_mode=%s keep=%s) roof_mask=%s/%s slab=%s upper_ysort=%s from=%d" % [
 		label, str(cell), str(actual_cell), str(_player.global_position), str(screen_pos), str(cam_center),
 		str(report), interior_vis, bar_interior_vis, roof_alpha, str(wall_slice), str(wall_height_mode), str(wall_keep),
-		str(roof_mask), str(roof_visible), str(upper_visible), occlusion_from,
+		str(roof_mask), str(roof_visible), str(upper_visible), str(upper_ysort), occlusion_from,
 	])
 	var img: Image = get_viewport().get_texture().get_image()
 	img.save_png("user://occlusion_%s.png" % label)
