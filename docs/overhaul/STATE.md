@@ -2,33 +2,31 @@
 
 ## Tarea actual
 
-**K1.5-D14 CERRADO — cutaway aprobado** (2026-12-10). Validación del usuario:
-1 sí (puerta cortada a la altura del zócalo, aceptado), 2 sí, 3 sí, 4 sí, 5 sí.
-La puerta del edificio cortado se dibuja **cortada a la altura del zócalo**, no
-como hueco vacío: es el comportamiento esperado y aceptado.
+**K2.1 — Crimen, testigos y economía** — en curso (2026-12-10). El usuario
+eligió K2.1 tras cerrar K1.5-D14. Cuatro subtareas: **K2.1a** dinero
+centralizado + HUD (implementada), **K2.1b** testigos, **K2.1c** precios
+dinámicos, **K2.1d** integración visible.
 
-D13 se validó con 1 sí, 2 sí, 3 no, 4 sí, 5 sí: el corte por altura (casa
-cerrada, jugador visible, lateral, bar, fluidez) funcionaba, pero la pregunta 3
-falló. La medición de píxeles localizó dos causas reales: (1) el **hueco de la
-puerta en la oclusión exterior ya estaba bien** (48 px de hueco sobre 48 px de
-zócalo), pero la **ventana** no cabe en el zócalo (sprite de 96 px) y flotaba;
-(2) dentro de la casa el muro delantero se funde a 14 % y la **puerta y las
-ventanas**, al ser sprites aparte, seguían opacas y parecían flotar. D14 hace
-que `DoorInteractable` y `WindowInteractable` acompañen el fundido interior
-(`set_cutaway_fade`, misma curva que el shader) y oculta la ventana durante la
-oclusión exterior, como la puerta. `FloorLevel` usa la base real de la pieza de
-muro (N/W a media celda, S/E en la celda vecina) y restaura la opacidad al
-salir o cambiar de planta.
+K2.1a: `GameState` es la única fuente de dinero (`_money` redondeado a
+céntimos, señal `money_changed(amount, delta)`, `can_afford/spend/earn`).
+Tienda, multa y arresto cobran/pagan por esa vía; una compra sin saldo no
+entrega el artículo. HUD arriba-centro (bajo los avisos) con **Dinero** siempre
+y **Buscado: ★…** cuando hay delito.
 
-Evidencia: V3-R13 (**141/0** en K1.4, antes 137), K1.5 **44/0**,
-`tools/verify.ps1` **ALL PASS** (27 runners + smoke). Mutación de los dos
-arreglos: **139/2** con los dos FAIL nuevos. Sonda regenerada: sin ventana
-flotante detrás, puerta/ventanas translúcidas dentro, sin regresiones en bar ni
-fachada. Informe: `reports/K1.5-D14-cutaway-puertas/REPORT.md`.
+Evidencia K2.1a: `phaseK2_1_test_runner` **33/0** (nuevo, en `verify.ps1`),
+phase11 9/0, phase12 11/0, K1.5 44/0, `tools/verify.ps1` **ALL PASS**
+(28 runners + smoke). Mutación de `spend()`: **30/3** con los 3 FAIL esperados.
+Sonda `_economy_probe`: HUD 50.00 → 12.50 + ★★★; compra 12.50 → 11.70, stock
+6 → 5. Capturas en `user://economy_*.png`. Informe:
+`reports/K2.1-crimen-economia/REPORT.md`.
 
-No verificado: input físico real, fluidez caminando y `wall_side = AUTO` fuera
-del mundo de prueba. El cutaway no pide más matices (D15 no se abre). El
-siguiente bloque lo elige el usuario: diseño definitivo de personajes o K2.1.
+No verificado: HUD/tienda con teletransporte en sonda, no caminando; persecución
+y arresto solo en tests headless.
+
+El cutaway **K1.5-D14 quedó cerrado y aprobado** (5/5 sí; la puerta se ve
+cortada a la altura del zócalo y se acepta). D13 falló en la pregunta 3 y D14
+corrigió la ventana que flotaba y los sprites opacos del cutaway interior.
+Informe: `reports/K1.5-D14-cutaway-puertas/REPORT.md`.
 
 ---
 
@@ -170,12 +168,10 @@ siguiente bloque lo elige el usuario: diseño definitivo de personajes o K2.1.
 
 ## PRÓXIMA ACCIÓN REQUERIDA
 
-**Elegir el siguiente bloque** (ver `reports/LATEST.md`), sin tocar código
-hasta la respuesta:
-
-- **A. Diseño definitivo de personajes** (aplazado por el usuario): arte final
-  del jugador/NPCs, variantes de ropa y LOD 8-dir.
-- **B. K2.1 — CrimeManager + Economía**: delitos, testigos, dinero y precios
-  dinámicos.
+**K2.1b — Testigos y denuncia** (ver `reports/LATEST.md`): un delito solo sube
+la búsqueda si un NPC lo ve (distancia + línea de visión); sin testigos queda
+sin denunciar. Después, K2.1c precios dinámicos y K2.1d integración visible.
+No hay gate de usuario entre subtareas; el bloque K2.1 se reportará al cerrar
+las cuatro.
 
 La limpieza legacy K1.3d sigue condicionada a aprobación explícita de V3.

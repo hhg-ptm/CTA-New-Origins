@@ -52,10 +52,8 @@ func _arrest(player: Node2D) -> void:
 	EventBus.notification_pushed.emit("¡Arrestado! Multa de %.2f." % fine_amount, &"error")
 	CrimeManager.wanted_level = 0
 	CrimeManager.wanted_changed.emit(0)
-	if GameState.money >= fine_amount:
-		GameState.money -= fine_amount
-	else:
-		GameState.money = 0.0
+	# El arresto se lleva todo el dinero disponible, sin dejar saldo negativo.
+	GameState.spend(minf(fine_amount, GameState.money))
 	if player != null:
 		player.global_position = Vector2(0.0, 0.0)
 	_arresting = false

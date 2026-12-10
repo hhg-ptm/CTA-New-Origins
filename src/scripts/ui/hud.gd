@@ -11,6 +11,9 @@ var _moodle_panel: MoodlePanel = null
 var _health_panel: HealthPanel = null
 var _context_menu: GameContextMenu = null
 var _action_progress: ActionProgress = null
+var _status_panel: VBoxContainer = null
+var _money_label: Label = null
+var _wanted_label: Label = null
 
 var _player: PlayerController = null
 var _debug_hud_visible: bool = false
@@ -70,6 +73,39 @@ func _build_ui() -> void:
 	_health_panel.visible = true
 	add_child(_health_panel)
 
+	# Panel de estado (arriba-centro): dinero y nivel de búsqueda. Va aparte de
+	# los moodles y la salud para no taparlos y se actualiza por señales.
+	_status_panel = VBoxContainer.new()
+	_status_panel.name = "StatusPanel"
+	_status_panel.anchor_left = 0.5
+	_status_panel.anchor_right = 0.5
+	_status_panel.offset_left = -110.0
+	_status_panel.offset_right = 110.0
+	_status_panel.offset_top = 64.0
+	_status_panel.offset_bottom = 116.0
+	_status_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_status_panel)
+
+	_money_label = Label.new()
+	_money_label.name = "MoneyLabel"
+	_money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_money_label.add_theme_color_override("font_color", Color(0.95, 0.86, 0.62, 1.0))
+	_money_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	_money_label.add_theme_constant_override("outline_size", 4)
+	_money_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status_panel.add_child(_money_label)
+
+	_wanted_label = Label.new()
+	_wanted_label.name = "WantedLabel"
+	_wanted_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_wanted_label.add_theme_color_override("font_color", Color(0.95, 0.45, 0.35, 1.0))
+	_wanted_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	_wanted_label.add_theme_constant_override("outline_size", 4)
+	_wanted_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wanted_label.visible = false
+	_status_panel.add_child(_wanted_label)
+
 	# Menú contextual (popup)
 	_context_menu = GameContextMenu.new()
 	_context_menu.name = "GameContextMenu"
@@ -95,6 +131,30 @@ func _build_ui() -> void:
 
 func _setup_signals() -> void:
 	EventBus.debug_mode_toggled.connect(_on_debug_mode_changed)
+	GameState.money_changed.connect(_on_money_changed)
+	CrimeManager.wanted_changed.connect(_on_wanted_changed)
+	_update_money(GameState.money)
+	_update_wanted(CrimeManager.get_wanted_level())
+
+
+func _on_money_changed(amount: float, _delta: float) -> void:
+	_update_money(amount)
+
+
+func _on_wanted_changed(level: int) -> void:
+	_update_wanted(level)
+
+
+func _update_money(amount: float) -> void:
+	if _money_label != null:
+		_money_label.text = "Dinero: %.2f" % amount
+
+
+func _update_wanted(level: int) -> void:
+	if _wanted_label == null:
+		return
+	_wanted_label.visible = level > 0
+	_wanted_label.text = "Buscado: %s" % "★".repeat(clampi(level, 0, CrimeManager.MAX_WANTED))
 
 
 func _on_debug_mode_changed(enabled: bool) -> void:

@@ -145,3 +145,10 @@
 - Al apagar el cutaway (salir o cambiar de planta) hay que restaurar la opacidad en el mismo sitio (`_sync_cutaway`), porque esa planta puede dejar de recibir actualizaciones del jugador.
 - Los tests nuevos deben mutarse: quitar el fundido y la ocultación de la ventana produjo 139/2 con los FAIL esperados, lo que demuestra que las comprobaciones no son decorativas.
 - Comportamiento **aceptado** en la validación D14: la puerta del edificio cortado se ve **cortada a la altura del zócalo**, no como un hueco vacío. No es un defecto: el sprite de altura completa flotaría y ocultarlo del todo dejaba un hueco sin lectura. No «arreglarlo» sin una decisión nueva del usuario.
+
+## Economía y HUD (K2.1a)
+- El dinero debe tener una sola vía de escritura. Si la tienda hace `GameState.money -= price` por su cuenta y otra pantalla también, aparecen saldos negativos y descuadres. Centralizar en `GameState.spend()/earn()` con señal `money_changed` obliga a pasar por la comprobación de saldo.
+- Un setter de `money` que emite señal debe usar un campo de respaldo (`_money`) y comparar antes de asignar: asignarse a sí mismo dentro del setter recursa y reasignar el mismo valor emite señales falsas.
+- En una compra, cobrar **después** de entregar el artículo exige deshacer la entrega si el cobro falla; es más simple comprobar saldo y capacidad, entregar y cobrar con `spend()`, y revertir solo en el caso raro de fallo.
+- El HUD tiene avisos (`ToastLabel`) en la franja 24–56 px arriba-centro; el panel de dinero/búsqueda va debajo (64 px) para no solaparse. Añadir contorno al texto porque se dibuja sobre el mundo sin panel.
+- `phaseK2_1_test_runner` se añade a `tools/verify.ps1`; si no, el suite pasa en local pero no en la verificación global.

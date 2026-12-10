@@ -120,7 +120,9 @@ func _on_buy_pressed() -> void:
 	var d: Dictionary = entry
 	var id: String = str(d.get("item_id", ""))
 	var price: float = float(d.get("price", 0.0))
-	if GameState.money < price:
+	var bought_item: ItemData = ItemDatabase.get_item(id)
+	var bought_name: String = bought_item.display_name if bought_item != null else id
+	if not GameState.can_afford(price):
 		EventBus.notification_pushed.emit("No tienes suficiente dinero.", &"warning")
 		return
 	# Check stock quantity.
@@ -133,9 +135,14 @@ func _on_buy_pressed() -> void:
 	if leftover > 0:
 		EventBus.notification_pushed.emit("No cabe en el inventario.", &"warning")
 		return
-	GameState.money -= price
+	# El cobro va por GameState para que HUD y multas compartan el mismo saldo;
+	# si el cargo fallara, se deshace la entrega para no regalar el artículo.
+	if not GameState.spend(price):
+		_player_inventory.remove_item(id, 1)
+		EventBus.notification_pushed.emit("No tienes suficiente dinero.", &"warning")
+		return
 	d["quantity"] = qty - 1
-	EventBus.notification_pushed.emit("Comprado: %s" % id, &"info")
+	EventBus.notification_pushed.emit("Comprado: %s" % bought_name, &"info")
 	_refresh()
 
 
@@ -155,8 +162,9 @@ func _on_sell_pressed() -> void:
 	if item == null:
 		return
 	var price: float = item.base_value * 0.5
-	_player_inventory.remove_at(idx, 1)
-	GameState.money += price
+	if _player_inventory.remove_at(idx, 1) == null:
+		return
+	GameState.earn(price)
 	EventBus.notification_pushed.emit("Vendido: %s" % item.display_name, &"info")
 	_refresh()
 
@@ -171,6 +179,8 @@ func _on_steal_pressed() -> void:
 		return
 	var d: Dictionary = entry
 	var id: String = str(d.get("item_id", ""))
+	var stolen_item: ItemData = ItemDatabase.get_item(id)
+	var stolen_name: String = stolen_item.display_name if stolen_item != null else id
 	var qty: int = int(d.get("quantity", 0))
 	if qty <= 0:
 		EventBus.notification_pushed.emit("Sin stock.", &"warning")
@@ -182,5 +192,5 @@ func _on_steal_pressed() -> void:
 		return
 	d["quantity"] = qty - 1
 	CrimeManager.report_crime(CrimeManager.CrimeType.THEFT, 1)
-	EventBus.notification_pushed.emit("Robado: %s" % id, &"warning")
+	EventBus.notification_pushed.emit("Robado: %s" % stolen_name, &"warning")
 	_refresh()

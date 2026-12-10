@@ -65,9 +65,8 @@ func is_wanted() -> bool:
 
 
 func pay_fine(amount: float) -> bool:
-	if GameState.money < amount:
+	if not GameState.spend(amount):
 		return false
-	GameState.money -= amount
 	var reduction: int = int(amount / 50.0)
 	wanted_level = maxi(0, wanted_level - maxi(1, reduction))
 	wanted_changed.emit(wanted_level)

@@ -1,6 +1,8 @@
 extends Node
 ## Holds global runtime state, pause handling, and debug flags.
 
+signal money_changed(amount: float, delta: float)
+
 var is_paused: bool = false:
 	set(value):
 		if is_paused == value:
@@ -21,8 +23,19 @@ var active_save_slot: String = "autosave"
 ## True while a modal UI (inventory, container, menu) owns the input.
 ## Gameplay scripts must early-return instead of moving the player.
 var ui_modal_open: bool = false
-## Player money (fictional currency).
-var money: float = 50.0
+## Player money (fictional currency). Se redondea a céntimos y avisa con
+## `money_changed` para que HUD, tienda y multas compartan una sola fuente.
+var _money: float = 50.0
+var money: float:
+	get:
+		return _money
+	set(value):
+		var rounded: float = snappedf(value, 0.01)
+		if is_equal_approx(rounded, _money):
+			return
+		var delta: float = rounded - _money
+		_money = rounded
+		money_changed.emit(_money, delta)
 
 
 func _ready() -> void:
@@ -43,6 +56,28 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func toggle_pause() -> void:
 	is_paused = not is_paused
+
+
+## True si hay saldo suficiente (con margen para el redondeo a céntimos).
+func can_afford(amount: float) -> bool:
+	return amount >= 0.0 and _money + 0.001 >= amount
+
+
+## Cobra `amount` si hay saldo. Devuelve false sin tocar el dinero si no lo hay;
+## así las tiendas y multas no dejan saldos negativos ni descuentos parciales.
+func spend(amount: float) -> bool:
+	if amount < 0.0 or not can_afford(amount):
+		return false
+	money = _money - amount
+	return true
+
+
+## Ingresa `amount`. Rechaza importes no positivos para no emitir señales vacías.
+func earn(amount: float) -> bool:
+	if amount <= 0.0:
+		return false
+	money = _money + amount
+	return true
 
 
 func serialize() -> Dictionary:

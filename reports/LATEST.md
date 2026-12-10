@@ -1,54 +1,52 @@
-# Última actualización: K1.5-D14 CERRADO — cutaway aprobado
+# Última actualización: K2.1a — Dinero centralizado + HUD
 
 Fecha: 2026-12-10
-HEAD: `188b42c` (D14)
-Informe detallado: `reports/K1.5-D14-cutaway-puertas/REPORT.md`
+HEAD: `64509cc` (cierre K1.5-D14) + K2.1a sin commitear
+Informe: `reports/K2.1-crimen-economia/REPORT.md`
 
 ---
 
-## Validación D14 (respuesta del usuario)
+## Qué se está haciendo
 
-1. Detrás de la casa, hueco de la puerta dentro del zócalo — **sí**
-   (aclaración: se ve la puerta cortada a la altura del zócalo, no un hueco
-   vacío; el usuario lo acepta como correcto).
-2. La ventana ya no flota sobre el muro bajo — **sí**
-3. Dentro de la casa, puerta y ventanas se funden con la pared — **sí**
-4. Al salir recuperan su opacidad — **sí**
-5. Fluidez y resto del cutaway como en D13 — **sí**
+**K2.1 — Crimen, testigos y economía**, en 4 subtareas:
+K2.1a dinero + HUD (hecha) → K2.1b testigos → K2.1c precios dinámicos →
+K2.1d integración visible.
 
-**D14 cerrado. El cutaway queda aprobado** (casa cerrada por cuatro paredes
-bajas, jugador visible, puertas/ventanas sin flotar). No se abre D15.
+## Qué cambió en K2.1a
 
-## Decisión de diseño registrada
+- `GameState` es la única fuente de dinero: redondeo a céntimos y señal
+  `money_changed`. `spend()`/`earn()` rechazan importes inválidos o sin saldo.
+- Tienda, multa y arresto usan esa vía; una compra sin saldo no entrega el
+  artículo ni rebaja el stock.
+- HUD: panel arriba-centro (bajo los avisos) con **Dinero** siempre y
+  **Buscado: ★★★** cuando hay delito. No tapa salud ni moodles.
+- 33 tests nuevos y runner añadido a `verify.ps1`.
 
-La puerta del edificio cortado se dibuja **cortada a la altura del zócalo**, no
-como hueco negro. Es el comportamiento esperado y aceptado: el sprite de puerta
-es de altura completa y quedaría flotando; ocultarlo del todo dejaba un hueco
-sin lectura. Queda anotado en `docs/overhaul/LESSONS.md` para no tratarlo como
-defecto en el futuro.
+## Evidencia de esta ejecución
 
-## Evidencia de esta ejecución (D14)
+- `phaseK2_1_test_runner`: **33 passed, 0 failed**.
+- `phase11` 9/0, `phase12` 11/0, `phaseK1_5` 44/0.
+- `tools/verify.ps1`: **VERIFY: ALL PASS** (28 runners + smoke).
+- Mutación de `spend()`: **30/3** con los 3 FAIL esperados.
+- Sonda en la escena principal: HUD 50.00 → 12.50 + ★★★; compra de pan
+  12.50 → 11.70 y stock 6 → 5. Capturas: `economy_hud_default.png`,
+  `economy_hud_status.png`, `economy_shop_after_buy.png` (`user://`).
 
-- `phaseK1_4_test_runner`: **141 passed, 0 failed** (antes 137).
-- `phaseK1_5_test_runner`: **44 passed, 0 failed**.
-- `tools/verify.ps1`: **VERIFY: ALL PASS** (27 runners + smoke).
-- Mutación (quitar los dos arreglos): **139 passed, 2 failed** con los FAIL
-  esperados.
-- Sonda `_occlusion_probe`: sin ventana flotante detrás; puerta/ventanas
-  translúcidas dentro; bar y fachada sin regresiones.
+## Cómo verlo
 
-## Siguiente bloque (elegir)
+1. Abrir el proyecto y F5 (Nueva partida).
+2. Arriba-centro se ve `Dinero: 50.00`.
+3. Acercarse a la tienda, comprar o vender: el saldo del HUD y el de la tienda
+   cambian a la vez.
+4. Provocar un delito (p. ej. «Robar» en la tienda): aparece `Buscado: ★`.
 
-- **A. Diseño definitivo de personajes** (aplazado por el usuario): modelo/arte
-  final del jugador y NPCs, variantes de ropa y LOD 8-dir.
-- **B. K2.1 — CrimeManager + Economía**: delitos, testigos, dinero y precios
-  dinámicos.
+## Siguiente
 
-Sin respuesta del usuario no se toca código nuevo.
+K2.1b — testigos: el delito solo sube la búsqueda si un NPC lo ve (distancia +
+línea de visión); sin testigos queda sin denunciar. Sin gate de usuario todavía;
+seguiré con esta subtarea salvo indicación contraria.
 
 ## Pendiente / no verificado
 
-- Input físico real de teclado/ratón (las capturas usan teletransporte).
-- Fluidez caminando en tiempo real (la sonda da ~60 FPS).
-- Puertas/ventanas con `wall_side = AUTO` fuera del mundo de prueba.
-- Limpieza legacy K1.3d: sigue condicionada a aprobación explícita de V3.
+- HUD y tienda comprobados por sonda/teletransporte, no caminando.
+- Persecución y arresto reales en juego (solo tests headless).
