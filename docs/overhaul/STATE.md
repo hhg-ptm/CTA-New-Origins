@@ -14,7 +14,7 @@ depende del cono de visión ni de la memoria. Solo se revela el edificio activo;
 las casas vecinas quedan intactas.
 
 Evidencia D15: V3-R12 ampliado (**152/0** en K1.4), K1.5 **44/0**,
-`tools/verify.ps1` **ALL PASS**, 0 `SCRIPT ERROR` en 27 runners. Sonda:
+`tools/verify.ps1` **ALL PASS**, 0 `SCRIPT ERROR` en 28 runners. Sonda:
 delante/este/detrás `near=true`, `slice=true`, tejado `0.0`, planta alta oculta,
 `vis(casa)=1.00`; lejos `near=false`, corte apagado y memoria `0.42`; bar desde
 la calle con interior visible y casa vecina intacta. FPS 60. Informe:

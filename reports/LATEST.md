@@ -40,8 +40,8 @@ percepción las apagaba.
 - `phaseK1_4_test_runner`: **152 passed, 0 failed** (+15 comprobaciones nuevas:
   10 de D15 y 5 de D14 para puerta/ventana).
 - `phaseK1_5_test_runner`: **44 passed, 0 failed**.
-- `tools/verify.ps1`: **VERIFY: ALL PASS** (27 runners + smoke test).
-- Escaneo de los 27 runners: **0 `SCRIPT ERROR`**.
+- `tools/verify.ps1`: **VERIFY: ALL PASS** (28 runners + smoke test).
+- Escaneo de los 28 runners: **0 `SCRIPT ERROR`**.
 - Sonda `_occlusion_probe.tscn` (1280×720):
   - delante, este y detrás: `near=true`, `slice=true`, tejado `0.0`, planta alta
     oculta, `vis(casa)=1.00`;

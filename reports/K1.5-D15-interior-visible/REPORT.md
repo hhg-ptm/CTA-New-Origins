@@ -71,8 +71,8 @@ revelan casas lejanas ni edificios vecinos.
 ```
 phaseK1_4_test_runner : [TESTS K1.4] 152 passed, 0 failed   (antes 137; +15)
 phaseK1_5_test_runner : [TESTS K1.5]  44 passed, 0 failed
-tools/verify.ps1      : VERIFY: ALL PASS (27 runners + smoke test)
-escaneo SCRIPT ERROR  : 0 / 27 runners
+tools/verify.ps1      : VERIFY: ALL PASS (28 runners + smoke test)
+escaneo SCRIPT ERROR  : 0 / 28 runners
 ```
 
 Sonda `_occlusion_probe.tscn` (1280×720):
