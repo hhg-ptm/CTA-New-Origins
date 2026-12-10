@@ -1,100 +1,91 @@
-# Última actualización: K1.5-D15 — El interior se ve desde fuera
+# Última actualización: K1.5-D16 — Solo desaparece la parte de arriba
 
 Fecha: 2026-12-10
-HEAD de partida: `1ea7611` (K2.1b)
-Informe detallado: `reports/K1.5-D15-interior-visible/REPORT.md`
+HEAD de partida: `625a0eb` (K1.5-D15)
+Informe detallado: `reports/K1.5-D16-solo-parte-arriba/REPORT.md`
 Estado: **implementado y probado; pendiente de tu validación visual (detenido aquí)**
-
-> Nota: el identificador D14 ya lo ocupa el fundido de puertas/ventanas con el
-> cutaway (`reports/K1.5-D14-cutaway-puertas/`). Este matiz se numera D15.
 
 ---
 
-## Defecto corregido
+## Qué pediste
 
-Confirmaste que D13 se acercaba a lo pedido, pero el interior de la casa **no se
-percibía desde fuera**: «solo cuando el personaje ve las cosas aparecen en
-pantalla; si no he entrado a una casa, no sé lo que hay dentro».
+«Se sigue viendo el interior de la casa, a parte, quiero que si solo la planta de
+arriba tapa al personaje, solo desaparezca la parte de arriba de la casa.
+Checkealo».
 
-Causa: D13 abría el cutaway solo cuando el edificio **tapaba** al jugador, y
-`is_occluding_player()` lo limitaba a las caras norte/oeste. Delante de la
-fachada o desde el este había que entrar. Además, las celdas interiores quedaban
-fuera del cono de visión (los muros bloquean la línea de visión) y la máscara de
-percepción las apagaba.
+## Qué encontré al comprobarlo
 
-## Qué cambió en esta ejecución
+Antes de tocar nada medí **qué planta tapa de verdad** al jugador con los muros
+reales y el orden del Y-sort:
 
-- **Apertura por proximidad desde cualquier cara.** `InteriorZone.is_revealable()`
-  abre el edificio si el jugador está a menos de **2,5 celdas** de su huella,
-  aunque no lo tape. Se conserva el corte de D13 y el fundido de sprites de D14
-  (tejado fuera, planta alta oculta, muros al 25 % inferior, puertas y ventanas
-  ocultas durante el corte).
-- **El interior cuenta como conocido.** `PerceptionSystem` recibe
-  `get_reveal_footprint()` y marca esas celdas como visibles, así el mobiliario
-  no depende del cono de visión ni de la memoria.
-- Solo se revela el edificio activo; las casas vecinas conservan su tejado y su
-  planta alta.
+- **A 1 celda detrás** de la casa, la trasera de la planta baja se dibuja por
+  delante del jugador y lo oculta entero (lo comprobé con una captura forzando
+  «solo parte de arriba»: el personaje desaparecía por completo). Ahí el corte
+  completo es correcto.
+- **A 5 celdas detrás**, los pies del jugador ya están por encima de la
+  coronación de los muros de la planta baja: solo la planta alta se cruza con
+  su sprite. Ahí el corte completo sobraba.
+
+## Qué cambió
+
+- `FloorLevel.wall_covers_player()` dice si los muros de esa planta se dibujan
+  por delante del jugador y se cruzan con su sprite (110 px de alto). Los muros
+  traseros, que se dibujan antes que él, no cuentan.
+- `FloorManager._lowest_covering_floor()` empieza el corte en la **primera
+  planta que de verdad lo tapa**. Si la planta baja no llega, solo desaparecen
+  la planta alta y su tejado: la planta baja conserva sus **cuatro paredes
+  completas, puerta y ventana**.
+- Pegado a la casa y desde la fachada se mantiene el corte completo de D13/D15
+  (la planta baja sí tapa o se abre por proximidad).
+- El interior que queda a la vista desde arriba sigue contando como conocido
+  para la percepción (D15).
 
 ## Evidencia de esta ejecución
 
-- `phaseK1_4_test_runner`: **152 passed, 0 failed** (+15 comprobaciones nuevas:
-  10 de D15 y 5 de D14 para puerta/ventana).
-- `phaseK1_5_test_runner`: **44 passed, 0 failed**.
-- `tools/verify.ps1`: **VERIFY: ALL PASS** (28 runners + smoke test).
-- Escaneo de los 28 runners: **0 `SCRIPT ERROR`**.
-- Sonda `_occlusion_probe.tscn` (1280×720):
-  - delante, este y detrás: `near=true`, `slice=true`, tejado `0.0`, planta alta
-    oculta, `vis(casa)=1.00`;
-  - lejos: `near=false`, `slice=false`, tejado y planta alta vuelven,
-    `vis(casa)=0.42` (memoria);
-  - bar desde la calle: `near=true`, corte activo, `vis(bar)=1.00`, casa vecina
-    intacta;
-  - FPS: `front 60.9`, `behind_north 60.0`.
-- Capturas revisadas: `occlusion_front.png`, `occlusion_street_east.png`,
-  `occlusion_behind_north.png`, `occlusion_bar_street.png`, `occlusion_far.png`.
+- `phaseK1_4_test_runner`: **161 passed, 0 failed** (+9 comprobaciones nuevas).
+- `phaseK1_5_test_runner`: **44/0** · `phaseK2_1_test_runner`: **53/0**.
+- `tools/verify.ps1`: **VERIFY: ALL PASS** (28 runners + smoke).
+- Mutación (forzar corte desde la planta baja siempre): **157/4**, con los FAIL
+  esperados.
+- Sonda 1280×720:
+  - delante / este / detrás / noreste: `from=0`, `slice=true`, planta alta
+    oculta → corte completo (sin cambios);
+  - `deep_north` (5 celdas detrás): `from=1`, **planta baja sin cortar**,
+    tejado de la planta alta oculto, `vis(casa)=1.00`;
+  - lejos: `from=-1`, corte apagado; bar: `from=0` sin tocar la casa vecina;
+  - FPS: `front 61.0`, `behind_north 60.0`.
+- Capturas revisadas: `occlusion_deep_north.png` (planta baja intacta con puerta
+  y ventana, sin planta alta ni tejado, jugador visible), `occlusion_front.png`,
+  `occlusion_behind_north.png`.
 
 ## Cómo verlo (2 minutos)
 
 1. F5 (Nueva partida).
-2. Acércate a la casa **por la fachada (sur)** y **no entres**: mira si se lee el
-   interior (suelo, escalera, muebles, ventana).
-3. Rodéala por el **este**, por **detrás (norte)** y por el **oeste**.
-4. Aléjate unos pasos: debe volver a verse entera (tejado + planta alta) y el
-   corte apagarse.
-5. Acércate al **bar desde la calle (este)**.
+2. Acércate a la casa por la fachada: corte completo y interior visible.
+3. Camina **hacia atrás** (norte) hasta que tu personaje quede por encima de los
+   muros de la planta baja.
+4. Comprueba que ahí **solo desaparece la parte de arriba** y la planta baja
+   mantiene las cuatro paredes, la puerta y la ventana.
+5. Vuelve a acercarte y comprueba que se recupera el corte completo.
 
 ## Preguntas de validación (responder sí/no)
 
-1. ¿Ves el interior de la casa (suelo, escalera, muebles, ventana) desde la
-   calle, delante de la fachada, sin haber entrado?
-2. ¿También se ve desde el lateral este, detrás y por el oeste, y la casa sigue
-   leyéndose cerrada por sus cuatro paredes bajas?
-3. ¿Al alejarte de la casa vuelve a verse entera, con tejado y planta alta, sin
-   que el corte quede encendido?
-4. ¿Desde la calle se ve el interior del bar sin afectar al tejado ni a la planta
-   alta de la casa vecina?
-5. ¿El mobiliario se mantiene visible aunque el personaje no lo esté mirando
-   directamente (no aparece y desaparece con el cono de visión)?
-
-## Siguiente
-
-- Si las 5 son «sí»: el cutaway queda cerrado y continúa **K2.1c — Precios
-  dinámicos** (el precio sube al agotarse el stock y baja al reponerse, visible
-  en la tienda) y luego K2.1d integración.
-- Si alguna es «no»: se abre D16 con el matiz concreto, sin tocar nada más.
+1. ¿Se sigue viendo el interior de la casa desde fuera, como en D15?
+2. Cuando estás bastante detrás y solo la planta alta se cruza con tu personaje,
+   ¿desaparece solo la parte de arriba y la planta baja conserva sus cuatro
+   paredes completas, con puerta y ventana?
+3. ¿Pegado a la casa (a una celda) sigue funcionando el corte completo, de modo
+   que el personaje se ve y no queda tapado por la casa?
+4. ¿El cambio entre «corte completo» y «solo parte de arriba» al alejarte y
+   volver se siente natural, sin saltos raros?
+5. ¿El bar y las casas vecinas siguen igual (sin cortes cruzados entre
+   edificios)?
 
 ## Límites conocidos
 
-- **Input físico real de teclado/ratón**: las sondas usan teletransporte; queda
-  **no verificado**.
-- **Sensación de lag caminando**: no reproducida (60 FPS en sonda); **no
-  verificado** hasta que camines de verdad.
-- **Casas del chunk OSM**: `ChunkStreamer` aún no genera interiores (K4), así que
-  la revelación solo aplica a casa y bar de prueba.
-- **Estética del corte frontal en movimiento**: falta tu vuelta caminando.
-
-## Estado de K2.1 (ya en main, sin regresión)
-
-- K2.1a dinero + HUD y K2.1b testigos: `phaseK2_1_test_runner` **53/0**,
-  informes en `reports/K2.1-crimen-economia/`. Este cambio no toca esa capa.
-- Solo el robo usa testigos; las zonas restringidas siguen como alarma directa.
+- **Input físico real** y sensación del cambio caminando: **no verificado** (la
+  sonda teletransporta).
+- Edificios de 3+ plantas: la regla es general, pero solo hay casa de 2 plantas
+  y bar de 1 en el mundo de prueba.
+- Casas del chunk OSM: aún sin interiores (K4).
+- K2.1a/K2.1b siguen en main sin cambios (`phaseK2_1_test_runner` 53/0).

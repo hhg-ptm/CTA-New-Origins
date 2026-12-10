@@ -26,6 +26,12 @@ var _occluding_zone: InteriorZone = null
 ## Edificio en el que está el jugador. Su interior también se considera
 ## conocido para que el mobiliario no parpadee con el cono de visión.
 var _occupied_zone: InteriorZone = null
+## Primera planta del edificio oclusor cuyos muros se cruzan de verdad con el
+## sprite del jugador. Si solo lo tapa la planta alta, esta vale la planta
+## superior y la baja se queda entera (D16).
+var _occlusion_from: int = -1
+## Huella revelada a PerceptionSystem; vacía si la planta baja sigue cerrada.
+var _reveal_footprint: Rect2i = Rect2i()
 ## Píxeles por debajo de los pies del jugador donde corta el modo legacy
 ## (TileMapLayer). Las piezas de arista usan un plano horizontal fijo.
 const OCCLUSION_CUT_OFFSET: float = 12.0
@@ -304,10 +310,25 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 	var cell: Vector2i = Vector2i.ZERO
 	if occupied != null and _player != null and occupied.ground_layer != null:
 		cell = occupied.ground_layer.local_to_map(occupied.ground_layer.to_local(_player.global_position))
+	# D16: solo se cortan las plantas cuyos muros se cruzan con el sprite. Si la
+	# planta baja no llega a taparlo (el jugador está por encima de sus muros),
+	# solo desaparece la parte de arriba. La apertura por proximidad de D15
+	# mantiene el corte desde la planta baja.
+	var occlusion_from: int = -1
+	if occluding != null and _player != null:
+		if occluding.is_occluding_player(_player):
+			occlusion_from = _lowest_covering_floor(occluding)
+		else:
+			occlusion_from = occluding.floor_index
 	var signature: int = (1 if occupied != null else 0) * 3 + (1 if occluding != null else 0)
 	signature = signature * 131 + _active_floor
 	signature = signature * 131 + cell.x
 	signature = signature * 131 + cell.y
+	signature = signature * 131 + occlusion_from + 1
+	# El sprite se mueve de forma continua: bucket vertical para que el cambio de
+	# planta que lo tapa no espere a cruzar una celda entera.
+	if _player != null:
+		signature = signature * 131 + int(floor(_player.global_position.y / 16.0))
 	if occupied != null:
 		signature = signature * 131 + occupied.footprint.position.x
 		signature = signature * 131 + occupied.footprint.position.y
@@ -320,17 +341,27 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 	_is_player_indoors = (occupied != null)
 	_occupied_zone = occupied
 	_occluding_zone = occluding
+	_occlusion_from = occlusion_from
+	_reveal_footprint = Rect2i()
+	if occupied != null:
+		_reveal_footprint = occupied.footprint
+	elif occluding != null:
+		# Al ocultarse la planta de arriba el interior de la baja queda a la
+		# vista desde arriba; se marca como conocido para que el mobiliario no se
+		# apague por el cono de visión (D15).
+		_reveal_footprint = occluding.footprint
 	for idx: int in _floors.keys():
 		var level: FloorLevel = _floors[idx]
-		# ¿Esta planta forma parte del edificio que tapa al jugador? La planta
-		# del oclusor siempre; las de encima solo si el edificio continúa en ellas
-		# (el tejado/planta alta de la casa tapa muchísimo más que un bar de una
+		# ¿Esta planta forma parte del edificio que tapa al jugador, desde la
+		# primera planta que de verdad se cruza con él? La planta del oclusor
+		# siempre; las de encima solo si el edificio continúa en ellas (el
+		# tejado/planta alta de la casa tapa muchísimo más que un bar de una
 		# sola planta, que no debe tocar la casa vecina).
 		var occluding_here: bool = false
-		if occluding != null:
+		if occluding != null and occlusion_from != -1 and level.floor_index >= occlusion_from:
 			if level.floor_index == occluding.floor_index:
 				occluding_here = true
-			elif level.floor_index > occluding.floor_index and level.room_grid != null:
+			elif level.room_grid != null:
 				occluding_here = _building_continues_on_floor(level, occluding)
 		var hidden: bool = false
 		if level.floor_index > _active_floor and level.room_grid != null:
@@ -358,13 +389,36 @@ func _refresh_interior_visibility(force: bool = false) -> void:
 
 ## Huella cuya interior se está mostrando en corte. PerceptionSystem la usa en
 ## D15 para que las celdas interiores no se oscurezcan por el cono/memoria: el
-## mobiliario debe leerse desde fuera sin haber entrado.
+## mobiliario debe leerse desde fuera sin haber entrado. Si el corte se limita a
+## la planta alta (D16), la planta baja sigue cerrada y no se revela nada.
 func get_reveal_footprint() -> Rect2i:
-	if _occupied_zone != null and _occupied_zone.footprint.size != Vector2i.ZERO:
-		return _occupied_zone.footprint
-	if _occluding_zone != null and _occluding_zone.footprint.size != Vector2i.ZERO:
-		return _occluding_zone.footprint
-	return Rect2i()
+	return _reveal_footprint
+
+
+## Planta desde la que se está cortando el edificio oclusor (-1 si ninguna).
+## Las comprobaciones de cutaway la usan para distinguir «corte completo» de
+## «solo desaparece la parte de arriba» (D16).
+func get_occlusion_from() -> int:
+	return _occlusion_from
+
+
+## Primera planta del edificio oclusor cuyos muros se dibujan por delante del
+## jugador y se cruzan con su sprite. Devuelve la planta más alta del edificio
+## si ninguna pared lo tapa (solo el tejado o el alero), para ocultar únicamente
+## la parte de arriba.
+func _lowest_covering_floor(zone: InteriorZone) -> int:
+	var from: int = -1
+	var top: int = zone.floor_index
+	for idx: int in _floors.keys():
+		var level: FloorLevel = _floors[idx]
+		if level.floor_index < zone.floor_index or level.room_grid == null:
+			continue
+		if level.floor_index > zone.floor_index and not _building_continues_on_floor(level, zone):
+			continue
+		top = maxi(top, level.floor_index)
+		if level.wall_covers_player(_player, zone.footprint):
+			from = level.floor_index if from == -1 else mini(from, level.floor_index)
+	return top if from == -1 else from
 
 
 ## Altura de mundo del corte legacy: los pies del jugador algo más abajo para

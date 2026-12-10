@@ -40,6 +40,7 @@ func _ready() -> void:
 	await _measure_fps("behind_north", 2.0)
 	await _shot("behind_west", Vector2i(-1, -3))
 	await _shot("behind_ne", Vector2i(8, -6))
+	await _shot("deep_north", Vector2i(0, -10))
 	await _shot("far", Vector2i(0, 6))
 	await _shot("bar_street", Vector2i(-6, -2))
 	await _shot("bar_behind", Vector2i(-11, -8))
@@ -102,10 +103,12 @@ func _shot(label: String, cell: Vector2i) -> void:
 	var cam_node: Camera2D = get_viewport().get_camera_2d()
 	var screen_pos: Vector2 = get_viewport().get_canvas_transform() * _player.global_position
 	var cam_center: Vector2 = cam_node.get_screen_center_position() if cam_node != null else Vector2.ZERO
-	print("[OcclusionProbe] %s cell=%s actual=%s pos=%s screen=%s cam_center=%s zones=%s vis(house)=%.2f vis(bar)=%.2f roof_a=%.2f slice(wall=%s height_mode=%s keep=%s) roof_mask=%s/%s upper_floor_visible=%s" % [
+	var manager: FloorManager = _world.get("_floor_manager") as FloorManager
+	var occlusion_from: int = manager.get_occlusion_from() if manager != null else -99
+	print("[OcclusionProbe] %s cell=%s actual=%s pos=%s screen=%s cam_center=%s zones=%s vis(house)=%.2f vis(bar)=%.2f roof_a=%.2f slice(wall=%s height_mode=%s keep=%s) roof_mask=%s/%s upper_floor_visible=%s from=%d" % [
 		label, str(cell), str(actual_cell), str(_player.global_position), str(screen_pos), str(cam_center),
 		str(report), interior_vis, bar_interior_vis, roof_alpha, str(wall_slice), str(wall_height_mode), str(wall_keep),
-		str(roof_mask), str(roof_visible), str(upper_visible),
+		str(roof_mask), str(roof_visible), str(upper_visible), occlusion_from,
 	])
 	var img: Image = get_viewport().get_texture().get_image()
 	img.save_png("user://occlusion_%s.png" % label)
@@ -123,3 +126,4 @@ func _measure_fps(label: String, seconds: float) -> void:
 	print("[OcclusionProbe] fps %s = %.1f (frames=%d, %.2fs)" % [
 		label, float(frames) / elapsed, frames, elapsed,
 	])
+

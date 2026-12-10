@@ -2,23 +2,28 @@
 
 ## Tarea actual
 
-**K1.5-D15 — Ver el interior desde fuera sin entrar** — implementado el
-2026-12-10, pendiente de validación visual del usuario. El usuario confirmó que
-D13 se acercaba, pero el interior no se percibía desde fuera («solo cuando el
-personaje ve las cosas aparecen en pantalla»). D15 abre el cutaway por
-**proximidad desde cualquier cara** (`InteriorZone.is_revealable()`, 2,5 celdas
-desde el borde de la huella), no solo cuando el edificio tapa al jugador, y
-conserva el corte de D13 y el fundido de sprites de D14. Además,
-`PerceptionSystem` marca la huella revelada como visible: el mobiliario no
-depende del cono de visión ni de la memoria. Solo se revela el edificio activo;
-las casas vecinas quedan intactas.
+**K1.5-D16 — Solo desaparece la parte de arriba** — implementado el 2026-12-10,
+pendiente de validación visual del usuario. El usuario confirmó que el interior
+se sigue viendo desde fuera y pidió que, si solo la planta alta tapa al
+personaje, solo desaparezca la parte superior de la casa. `FloorLevel.
+wall_covers_player()` mide qué muros se dibujan por delante del jugador y se
+cruzan con su sprite (110 px); `FloorManager._lowest_covering_floor()` empieza
+el corte en la primera planta que lo tapa de verdad. Si la planta baja no llega,
+se ocultan solo la planta alta y su tejado y la planta baja conserva sus cuatro
+paredes completas, puerta y ventana. Medido: a 1 celda detrás la planta baja sí
+lo oculta (corte completo correcto); a 5 celdas detrás solo la planta alta.
 
-Evidencia D15: V3-R12 ampliado (**152/0** en K1.4), K1.5 **44/0**,
-`tools/verify.ps1` **ALL PASS**, 0 `SCRIPT ERROR` en 28 runners. Sonda:
-delante/este/detrás `near=true`, `slice=true`, tejado `0.0`, planta alta oculta,
-`vis(casa)=1.00`; lejos `near=false`, corte apagado y memoria `0.42`; bar desde
-la calle con interior visible y casa vecina intacta. FPS 60. Informe:
-`reports/K1.5-D15-interior-visible/REPORT.md`.
+Evidencia D16: V3-R12 ampliado (**161/0** en K1.4, +9), K1.5 **44/0**, K2.1
+**53/0**, `tools/verify.ps1` **ALL PASS**, mutación **157/4** con los FAIL
+esperados. Sonda: delante/este/detrás `from=0` corte completo; `deep_north`
+`from=1`, planta baja sin cortar, tejado alto oculto; lejos corte apagado.
+FPS 61/60. Informe: `reports/K1.5-D16-solo-parte-arriba/REPORT.md`.
+
+**K1.5-D15 — Ver el interior desde fuera sin entrar** — implementado el
+2026-12-10 (antecedente inmediato). El cutaway se abre por **proximidad desde
+cualquier cara** (`InteriorZone.is_revealable()`, 2,5 celdas desde la huella) y
+`PerceptionSystem` marca la huella revelada como visible, de modo que el
+mobiliario no depende del cono de visión. Se conserva en D16.
 
 **K2.1 — Crimen, testigos y economía** — en curso (2026-12-10). Cuatro
 subtareas: **K2.1a** dinero centralizado + HUD (implementada), **K2.1b** testigos

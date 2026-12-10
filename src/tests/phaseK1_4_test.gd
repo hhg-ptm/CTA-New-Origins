@@ -832,6 +832,61 @@ func _test_world_integration() -> void:
 		house_window != null and house_window.get_node("Sprite2D").visible,
 		"La ventana vuelve a verse al cerrarse el corte"
 	)
+	# D16: si el jugador queda por encima de los muros de la planta baja, solo
+	# debe desaparecer la parte de arriba. La planta baja conserva sus cuatro
+	# paredes completas, su puerta y su ventana; el tejado de la planta alta se
+	# oculta y el interior no se marca como conocido (sigue cerrado a ras de suelo).
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, -10)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(0.25).timeout
+	_check(
+		ground_zone.is_occluding_player(player) and not ground_zone.is_revealable(player),
+		"Desde muy atrás la casa tapa al jugador sin abrirse por proximidad"
+	)
+	_check(
+		not floor_zero.wall_covers_player(player, ground_zone.footprint)
+			and floor_one.wall_covers_player(player, ground_zone.footprint),
+		"Solo los muros de la planta alta se cruzan con el sprite del jugador"
+	)
+	_check(manager.get_occlusion_from() == 1, "El corte empieza en la planta alta")
+	_check(
+		not bool(cutaway_mat.get_shader_parameter("slice_enabled")),
+		"La planta baja no se corta cuando sus muros no llegan al jugador"
+	)
+	_check(
+		house_door != null and house_door.get_node("Sprite2D").visible
+			and house_window != null and house_window.get_node("Sprite2D").visible,
+		"La puerta y la ventana de la planta baja se quedan visibles"
+	)
+	_check(
+		not floor_one.ground_layer.visible and not floor_one.y_sort_root.visible,
+		"La planta alta sí desaparece"
+	)
+	_check(
+		roof_mat != null and bool(roof_mat.get_shader_parameter("occlusion_mask_enabled"))
+			and float(roof_mat.get_shader_parameter("occlusion_visible")) == 0.0,
+		"El tejado de la parte de arriba sigue oculto"
+	)
+	if perception != null:
+		perception.force_update()
+	_check(
+		perception == null or perception.get_cell_visibility(Vector2i(3, -3)) > 0.99,
+		"La planta baja que se ve desde arriba cuenta como conocida para la percepción"
+	)
+	# De vuelta cerca de la casa, la planta baja vuelve a cortarse: solo se
+	# conserva entera cuando de verdad no llega a tapar al jugador.
+	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(3, -6)))
+	player.velocity = Vector2.ZERO
+	for _frame in range(3):
+		await get_tree().physics_frame
+	await get_tree().create_timer(0.25).timeout
+	_check(
+		manager.get_occlusion_from() == 0
+			and bool(cutaway_mat.get_shader_parameter("slice_enabled")),
+		"Cerca de la casa vuelve el corte completo desde la planta baja"
+	)
 	# El bar se detecta por su cuenta; la casa vecina sigue visible y entera.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(-11, -7)))
 	player.velocity = Vector2.ZERO

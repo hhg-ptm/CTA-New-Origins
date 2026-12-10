@@ -380,6 +380,63 @@ func set_occlusion_mask(enabled: bool, footprint: Rect2i = Rect2i(), cut_y: floa
 	_apply_occlusion_params()
 
 
+## Altura del sprite del jugador por encima de sus pies y semi-ancho, medidos
+## sobre el sprite dibujado (ver `player.gd`, que usa 110 px de pies a cabeza).
+const PLAYER_SPRITE_HEAD_PX: float = 110.0
+const PLAYER_SPRITE_HALF_WIDTH_PX: float = 26.0
+
+
+## ¿Alguna pieza de muro de ESTA planta y ESTE edificio se dibuja por delante
+## del jugador y se cruza con su sprite? Permite ocultar solo las plantas que de
+## verdad lo tapan: la trasera de la planta baja no cuenta si el jugador está
+## por encima de ella, porque el Y-sort la dibuja detrás de él.
+func wall_covers_player(player: PlayerController, footprint: Rect2i) -> bool:
+	if player == null or y_sort_root == null or footprint.size == Vector2i.ZERO:
+		return false
+	var feet: Vector2 = player.global_position
+	var sprite_rect := Rect2(
+		Vector2(feet.x - PLAYER_SPRITE_HALF_WIDTH_PX, feet.y - PLAYER_SPRITE_HEAD_PX),
+		Vector2(PLAYER_SPRITE_HALF_WIDTH_PX * 2.0, PLAYER_SPRITE_HEAD_PX)
+	)
+	var padded: Rect2i = footprint.grow(1)
+	for layer_name: StringName in [&"WallsN", &"WallsW"]:
+		var layer: Node2D = y_sort_root.get_node_or_null(NodePath(layer_name)) as Node2D
+		if layer == null:
+			continue
+		for child: Node in layer.get_children():
+			var piece: Polygon2D = child as Polygon2D
+			if piece == null or not piece.visible:
+				continue
+			var cell: Variant = piece.get_meta("edge_cell", null)
+			if cell is Vector2i and not padded.has_point(cell):
+				continue
+			# Solo tapa lo que se dibuja por delante en el Y-sort; los muros
+			# traseros se dibujan antes que el jugador y no lo ocultan.
+			if piece.global_position.y <= feet.y:
+				continue
+			if _piece_bounds(piece).intersects(sprite_rect):
+				return true
+	return false
+
+
+## Caja en coordenadas de mundo de una pieza de muro. Los polígonos no se
+## rotan ni escalan, así que basta desplazar su caja local por la posición.
+func _piece_bounds(piece: Polygon2D) -> Rect2:
+	var points: PackedVector2Array = piece.polygon
+	if points.is_empty():
+		return Rect2()
+	var min_p: Vector2 = points[0]
+	var max_p: Vector2 = points[0]
+	for point: Vector2 in points:
+		min_p.x = minf(min_p.x, point.x)
+		min_p.y = minf(min_p.y, point.y)
+		max_p.x = maxf(max_p.x, point.x)
+		max_p.y = maxf(max_p.y, point.y)
+	var bounds := Rect2(min_p, max_p - min_p)
+	bounds.position += piece.global_position
+	return bounds
+
+
 func is_occlusion_mask_enabled() -> bool:
 	return _occlusion_mask_enabled
 

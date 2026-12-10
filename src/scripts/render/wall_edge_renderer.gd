@@ -128,6 +128,7 @@ func _add_piece(cell: Vector2i, side: int, kind: int) -> void:
 	# ese z, se acumula a 20 * floor_index y adelanta a los tejados.
 	piece.z_index = 0
 	piece.add_to_group(side_name)
+	piece.set_meta("edge_cell", cell)
 	piece.set_meta("tile_texture_origin", Vector2i(64, -96) if side == WallTextureFactory.Side.NORTH else Vector2i(0, -96))
 	piece.set_meta("tile_y_sort_origin", -16)
 	piece.set_meta("piece_kind", kind)

@@ -167,3 +167,11 @@
 - Revelar la huella entera (no solo lo que cae en el cono) es lo que hace legible la distribución desde la calle. Hay que limitarlo a la huella activa para no revelar casas lejanas ni romper la memoria del resto del mundo.
 - Los tests de percepción que colocan al jugador en una esquina (p. ej. `(0,0)`) pueden caer ahora dentro del radio de revelado y alterar la memoria; mover la posición de prueba a una zona realmente lejana.
 - Añadir `far` a las sondas: comprobar que al alejarse el corte se apaga, vuelven tejado y planta alta y la visibilidad baja a memoria evita un «cutaway pegado» permanente.
+
+## Corte por planta, no por edificio (K1.5-D16)
+- El corte exterior decidía con la **altura total** del edificio (`_total_building_height_px()`): si la casa tapaba, se desmontaba también la planta baja aunque sus muros quedaran por debajo del sprite. En un edificio de dos plantas eso sobra en cuanto el jugador se aleja una celda o dos.
+- «¿Qué planta tapa?» no se puede deducir de la distancia ni de una banda teórica: depende del Y-sort real de cada pieza de muro. El criterio robusto es geométrico y por pieza: una pared cuenta si se dibuja **por delante** del jugador (su clave de orden supera los pies) y su polígono **interseca** la caja del sprite (110 px de alto, 52 de ancho). Las paredes traseras se dibujan antes y no lo ocultan.
+- Hay que etiquetar cada pieza con su celda (`edge_cell`) o el barrido mezcla muros de edificios distintos que comparten planta.
+- Medido antes de programar: a **1 celda detrás** la planta baja sí oculta al jugador entero (forzar «solo parte de arriba» lo hacía desaparecer); a **5 celdas detrás** solo la planta alta se cruza con su sprite. Sin esta comprobación se habría «arreglado» un caso que ya funcionaba.
+- Aunque solo se oculte la planta alta, el interior de la baja queda a la vista desde arriba: debe seguir marcándose como conocido en `PerceptionSystem` o el mobiliario se apaga por el cono. Si el corte empieza en la planta del oclusor, la revelación es del edificio, no de la planta.
+- La firma del cutaway necesita un *bucket* vertical (16 px) además de la celda: el cambio de planta que tapa ocurre entre celdas y si no, el corte llega tarde al caminar.
