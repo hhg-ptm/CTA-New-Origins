@@ -98,7 +98,18 @@ func _on_edge_grid_changed(cell: Vector2i, changed_floor: int, _mask: int) -> vo
 
 
 func has_edge_line_of_sight(from_cell: Vector2i, to_cell: Vector2i) -> bool:
-	if _edge_grid == null:
+	return VisionComponent.line_of_sight(_edge_grid, from_cell, to_cell, _edge_floor_index)
+
+
+## Bresenham de celdas contra los muros de EdgeGrid. Estático para reutilizarlo
+## desde sistemas que no tienen un VisionComponent (p. ej., testigos de delito).
+static func line_of_sight(
+	grid: EdgeGrid,
+	from_cell: Vector2i,
+	to_cell: Vector2i,
+	floor_index: int = 0
+) -> bool:
+	if grid == null:
 		return true
 	var x: int = from_cell.x
 	var y: int = from_cell.y
@@ -117,7 +128,7 @@ func has_edge_line_of_sight(from_cell: Vector2i, to_cell: Vector2i) -> bool:
 		if doubled_error < dx:
 			error += dx
 			next_y += sy
-		if _edge_grid.blocks_sight(x, y, next_x, next_y, _edge_floor_index):
+		if grid.blocks_sight(x, y, next_x, next_y, floor_index):
 			return false
 		x = next_x
 		y = next_y

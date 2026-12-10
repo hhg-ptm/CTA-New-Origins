@@ -152,3 +152,10 @@
 - En una compra, cobrar **después** de entregar el artículo exige deshacer la entrega si el cobro falla; es más simple comprobar saldo y capacidad, entregar y cobrar con `spend()`, y revertir solo en el caso raro de fallo.
 - El HUD tiene avisos (`ToastLabel`) en la franja 24–56 px arriba-centro; el panel de dinero/búsqueda va debajo (64 px) para no solaparse. Añadir contorno al texto porque se dibuja sobre el mundo sin panel.
 - `phaseK2_1_test_runner` se añade a `tools/verify.ps1`; si no, el suite pasa en local pero no en la verificación global.
+
+## Testigos de delito (K2.1b)
+- Un autoload no debe depender del mundo concreto: `CrimeManager` pide la línea de visión mediante un `Callable` que instala `TestWorld`. En tests headless sin mundo, la distancia basta y el proveedor se sustituye por uno falso.
+- La planta de un NPC se deduce subiendo por sus ancestros hasta `FloorLevel`; así no hace falta registrar cada NPC ni duplicar `floor_index`. Los nodos sueltos de test cuentan como planta 0.
+- El Bresenham de visión ya existía en `VisionComponent`; extraerlo a `static func line_of_sight()` evita dos implementaciones que se desincronicen.
+- `queue_free()` no saca al nodo del grupo `npc` hasta el final del frame; en tests de testigos hay que `remove_child()` antes de liberar o el NPC «fantasma» sigue contando.
+- Orden de avisos: el resultado del delito («Un testigo…» / «Nadie te ha visto.») debe emitirse el último; si no, el toast de «Robado: …» lo tapa y el jugador no sabe si le vieron.

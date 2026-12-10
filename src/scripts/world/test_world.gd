@@ -151,6 +151,9 @@ func _ready() -> void:
 		pathfinder.configure(_edge_grid, level.floor_index, level.ground_layer.get_used_rect().grow(1))
 		_edge_pathfinders.append(pathfinder)
 	_player.get_node("VisionComponent").configure_edge_grid(_edge_grid, _floor_0.ground_layer, 0)
+	# Los testigos de delito usan el mismo EdgeGrid: sin línea de visión (muro
+	# de por medio) el NPC no ve el delito aunque esté cerca.
+	CrimeManager.set_witness_line_of_sight(_witness_line_of_sight)
 	_floor_0.set_edge_collision_mode(false)
 	_floor_1.set_edge_collision_mode(false)
 	_edge_overlay = DebugEdgeOverlay.new()
@@ -429,6 +432,21 @@ func get_player() -> PlayerController:
 
 func get_edge_grid() -> EdgeGrid:
 	return _edge_grid
+
+
+## Línea de visión para testigos: convierte el mundo a celdas de la planta y
+## consulta los muros de EdgeGrid. La usan los delitos vistos por NPCs.
+func _witness_line_of_sight(from_global: Vector2, to_global: Vector2, floor_index: int) -> bool:
+	var level: FloorLevel = _floor_manager.get_floor(floor_index)
+	if level == null or level.ground_layer == null or _edge_grid == null:
+		return true
+	var from_cell: Vector2i = level.ground_layer.local_to_map(
+		level.ground_layer.to_local(from_global)
+	)
+	var to_cell: Vector2i = level.ground_layer.local_to_map(
+		level.ground_layer.to_local(to_global)
+	)
+	return VisionComponent.line_of_sight(_edge_grid, from_cell, to_cell, floor_index)
 
 
 func get_edge_pathfinder(floor_index: int = 0) -> RefCounted:

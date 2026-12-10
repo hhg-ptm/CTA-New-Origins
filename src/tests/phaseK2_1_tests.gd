@@ -12,6 +12,7 @@ func _ready() -> void:
 	_test_spend_and_earn()
 	await _test_shop_uses_central_money()
 	await _test_hud_shows_money_and_wanted()
+	_test_witness_rules()
 
 	print("[TESTS K2.1] %d passed, %d failed" % [_passes, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -157,3 +158,123 @@ func _test_hud_shows_money_and_wanted() -> void:
 	hud.queue_free()
 	GameState.money = 50.0
 	await get_tree().process_frame
+
+
+## K2.1b: un delito solo sube la búsqueda si un NPC lo ve (distancia + LoS).
+func _test_witness_rules() -> void:
+	CrimeManager.wanted_level = 0
+	CrimeManager.set_witness_line_of_sight(Callable())
+	var witnessed: Array = []
+	var unwitnessed: Array = []
+	var on_witnessed: Callable = func(crime: String, count: int) -> void:
+		witnessed.append([crime, count])
+	var on_unwitnessed: Callable = func(crime: String) -> void:
+		unwitnessed.append(crime)
+	CrimeManager.crime_witnessed.connect(on_witnessed)
+	CrimeManager.crime_unwitnessed.connect(on_unwitnessed)
+
+	# 1. Sin nadie cerca: el delito no se denuncia.
+	var reported: bool = CrimeManager.commit_crime(
+		CrimeManager.CrimeType.THEFT, 1, Vector2(1000.0, 1000.0)
+	)
+	_check(not reported, "Sin testigos el delito no se denuncia")
+	_check(CrimeManager.get_wanted_level() == 0, "Sin testigos no sube la búsqueda")
+	_check(unwitnessed.size() == 1 and witnessed.is_empty(), "Se emite crime_unwitnessed")
+	_check(unwitnessed.size() == 1 and str(unwitnessed[0]) == "Robo", "El aviso de no visto nombra el delito")
+
+	# 2. Un NPC cerca: hay testigo y sube la búsqueda.
+	var npc: NPC = NPC.new()
+	npc.npc_name = "Testigo"
+	add_child(npc)
+	npc.global_position = Vector2.ZERO
+	CrimeManager.wanted_level = 0
+	reported = CrimeManager.commit_crime(
+		CrimeManager.CrimeType.THEFT, 1, Vector2(50.0, 0.0)
+	)
+	_check(reported, "Un NPC cercano denuncia el delito")
+	_check(CrimeManager.get_wanted_level() == 1, "Con testigo sube la búsqueda")
+	_check(witnessed.size() == 1 and int(witnessed[0][1]) == 1, "Se cuenta un testigo")
+
+	# 3. Fuera del radio: no cuenta aunque no haya muros.
+	npc.global_position = Vector2(1000.0, 0.0)
+	CrimeManager.wanted_level = 0
+	reported = CrimeManager.commit_crime(
+		CrimeManager.CrimeType.THEFT, 1, Vector2.ZERO
+	)
+	_check(not reported, "Un NPC fuera del radio no es testigo")
+	_check(CrimeManager.get_wanted_level() == 0, "Sin testigo en radio no sube la búsqueda")
+
+	# 4. Dos NPCs cerca: se cuentan los dos.
+	npc.global_position = Vector2(40.0, 0.0)
+	var npc2: NPC = NPC.new()
+	npc2.npc_name = "Testigo 2"
+	add_child(npc2)
+	npc2.global_position = Vector2(-40.0, 0.0)
+	CrimeManager.wanted_level = 0
+	reported = CrimeManager.commit_crime(
+		CrimeManager.CrimeType.THEFT, 1, Vector2.ZERO
+	)
+	_check(reported, "Dos NPCs cercanos denuncian el delito")
+	_check(witnessed.size() == 2 and int(witnessed[1][1]) == 2, "Se cuentan dos testigos")
+
+	# 5. Línea de visión bloqueada: el NPC está cerca pero no ve.
+	CrimeManager.set_witness_line_of_sight(func(_from: Vector2, _to: Vector2, _floor: int) -> bool:
+		return false)
+	CrimeManager.wanted_level = 0
+	reported = CrimeManager.commit_crime(
+		CrimeManager.CrimeType.THEFT, 1, Vector2.ZERO
+	)
+	_check(not reported, "Sin línea de visión el NPC no es testigo")
+	_check(CrimeManager.get_wanted_level() == 0, "LoS bloqueada no sube la búsqueda")
+
+	# 6. El proveedor recibe la planta del delito.
+	var seen_floor: Array = [-1]
+	CrimeManager.set_witness_line_of_sight(func(_from: Vector2, _to: Vector2, floor_index: int) -> bool:
+		seen_floor[0] = floor_index
+		return true)
+	CrimeManager.wanted_level = 0
+	CrimeManager.commit_crime(CrimeManager.CrimeType.THEFT, 1, Vector2.ZERO, 0)
+	_check(int(seen_floor[0]) == 0, "El proveedor de LoS recibe la planta del delito")
+	CrimeManager.set_witness_line_of_sight(Callable())
+
+	# 7. El propio delincuente no cuenta como testigo.
+	CrimeManager.wanted_level = 0
+	reported = CrimeManager.commit_crime(
+		CrimeManager.CrimeType.THEFT, 1, Vector2.ZERO, 0, npc.get_instance_id()
+	)
+	_check(reported, "Otro NPC sigue siendo testigo al excluir al actor")
+	_check(int(witnessed[witnessed.size() - 1][1]) == 1, "El actor excluido no se cuenta")
+	npc2.global_position = Vector2(1000.0, 0.0)
+	CrimeManager.wanted_level = 0
+	reported = CrimeManager.commit_crime(
+		CrimeManager.CrimeType.THEFT, 1, Vector2.ZERO, 0, npc.get_instance_id()
+	)
+	_check(not reported, "Con solo el actor cerca no hay testigos")
+	remove_child(npc)
+	npc.queue_free()
+	remove_child(npc2)
+	npc2.queue_free()
+
+	# 8. Un NPC en otra planta no ve el delito.
+	var upper: FloorLevel = FloorLevel.new(1)
+	add_child(upper)
+	var npc_upper: NPC = NPC.new()
+	npc_upper.npc_name = "Testigo de arriba"
+	upper.add_child(npc_upper)
+	npc_upper.global_position = Vector2.ZERO
+	CrimeManager.wanted_level = 0
+	reported = CrimeManager.commit_crime(
+		CrimeManager.CrimeType.THEFT, 1, Vector2.ZERO, 0
+	)
+	_check(not reported, "Un NPC de otra planta no ve el delito de la planta 0")
+	reported = CrimeManager.commit_crime(
+		CrimeManager.CrimeType.THEFT, 1, Vector2.ZERO, 1
+	)
+	_check(reported, "El NPC de la planta 1 sí ve un delito en la planta 1")
+	_check(CrimeManager.get_wanted_level() == 1, "El delito visto en la planta 1 sube la búsqueda")
+	upper.queue_free()
+	CrimeManager.wanted_level = 0
+
+	CrimeManager.crime_witnessed.disconnect(on_witnessed)
+	CrimeManager.crime_unwitnessed.disconnect(on_unwitnessed)
+	CrimeManager.set_witness_line_of_sight(Callable())

@@ -191,6 +191,15 @@ func _on_steal_pressed() -> void:
 		EventBus.notification_pushed.emit("No cabe en el inventario.", &"warning")
 		return
 	d["quantity"] = qty - 1
-	CrimeManager.report_crime(CrimeManager.CrimeType.THEFT, 1)
 	EventBus.notification_pushed.emit("Robado: %s" % stolen_name, &"warning")
+	# El robo solo alerta a la policía si un NPC lo ve; sin testigos queda
+	# impune y se avisa al jugador. El propio actor no cuenta como testigo.
+	var crime_position: Vector2 = _shop.global_position
+	var source_id: int = 0
+	if _actor != null:
+		crime_position = _actor.global_position
+		source_id = _actor.get_instance_id()
+	CrimeManager.commit_crime(
+		CrimeManager.CrimeType.THEFT, 1, crime_position, GameState.current_floor, source_id
+	)
 	_refresh()

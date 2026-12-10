@@ -4,8 +4,8 @@
 
 **K2.1 — Crimen, testigos y economía** — en curso (2026-12-10). El usuario
 eligió K2.1 tras cerrar K1.5-D14. Cuatro subtareas: **K2.1a** dinero
-centralizado + HUD (implementada), **K2.1b** testigos, **K2.1c** precios
-dinámicos, **K2.1d** integración visible.
+centralizado + HUD (implementada), **K2.1b** testigos y denuncia
+(implementada), **K2.1c** precios dinámicos, **K2.1d** integración visible.
 
 K2.1a: `GameState` es la única fuente de dinero (`_money` redondeado a
 céntimos, señal `money_changed(amount, delta)`, `can_afford/spend/earn`).
@@ -13,15 +13,22 @@ Tienda, multa y arresto cobran/pagan por esa vía; una compra sin saldo no
 entrega el artículo. HUD arriba-centro (bajo los avisos) con **Dinero** siempre
 y **Buscado: ★…** cuando hay delito.
 
-Evidencia K2.1a: `phaseK2_1_test_runner` **33/0** (nuevo, en `verify.ps1`),
-phase11 9/0, phase12 11/0, K1.5 44/0, `tools/verify.ps1` **ALL PASS**
-(28 runners + smoke). Mutación de `spend()`: **30/3** con los 3 FAIL esperados.
-Sonda `_economy_probe`: HUD 50.00 → 12.50 + ★★★; compra 12.50 → 11.70, stock
-6 → 5. Capturas en `user://economy_*.png`. Informe:
+K2.1b: `CrimeManager.commit_crime()` solo sube la búsqueda si un NPC del grupo
+`npc` está en la misma planta, a ≤320 px y con línea de visión real contra
+`EdgeGrid`; sin testigos avisa «Nadie te ha visto.» y no denuncia. El robo de
+tienda usa esta vía; `VisionComponent.line_of_sight()` es estático y el mundo
+instala el proveedor de LoS. `RestrictedZone` sigue como alarma directa.
+
+Evidencia K2.1a+b: `phaseK2_1_test_runner` **53/0** (33 al cerrar K2.1a; nuevo
+runner en `verify.ps1`), phase11 9/0, phase12 11/0, K1.5 44/0. Mutaciones:
+`spend()` sin control de saldo **30/3**; `commit_crime()` denunciando siempre
+**40/13**. Sondas: HUD 50.00 → 12.50 + ★★★ y compra 12.50 → 11.70 (stock
+6 → 5); con testigo `wanted=1`/`Buscado: ★`, sin testigo `wanted=0`. Capturas
+en `user://economy_*.png` y `user://witness_*.png`. Informe:
 `reports/K2.1-crimen-economia/REPORT.md`.
 
-No verificado: HUD/tienda con teletransporte en sonda, no caminando; persecución
-y arresto solo en tests headless.
+No verificado: sondas con teletransporte, no caminando; persecución/arresto solo
+en tests headless; los testigos no evalúan el cono de orientación del NPC.
 
 El cutaway **K1.5-D14 quedó cerrado y aprobado** (5/5 sí; la puerta se ve
 cortada a la altura del zócalo y se acepta). D13 falló en la pregunta 3 y D14
@@ -168,10 +175,9 @@ Informe: `reports/K1.5-D14-cutaway-puertas/REPORT.md`.
 
 ## PRÓXIMA ACCIÓN REQUERIDA
 
-**K2.1b — Testigos y denuncia** (ver `reports/LATEST.md`): un delito solo sube
-la búsqueda si un NPC lo ve (distancia + línea de visión); sin testigos queda
-sin denunciar. Después, K2.1c precios dinámicos y K2.1d integración visible.
-No hay gate de usuario entre subtareas; el bloque K2.1 se reportará al cerrar
-las cuatro.
+**K2.1c — Precios dinámicos** (ver `reports/LATEST.md`): el precio sube al
+agotarse el stock y baja al reponerse, visible en la tienda. Después, K2.1d
+integración visible. No hay gate de usuario entre subtareas; el bloque K2.1 se
+reportará al cerrar las cuatro.
 
 La limpieza legacy K1.3d sigue condicionada a aprobación explícita de V3.

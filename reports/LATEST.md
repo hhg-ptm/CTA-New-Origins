@@ -1,52 +1,51 @@
-# Última actualización: K2.1a — Dinero centralizado + HUD
+# Última actualización: K2.1b — Testigos y denuncia
 
 Fecha: 2026-12-10
-HEAD: `64509cc` (cierre K1.5-D14) + K2.1a sin commitear
+HEAD: `ba18eb3` (K2.1a) + K2.1b sin commitear
 Informe: `reports/K2.1-crimen-economia/REPORT.md`
 
 ---
 
 ## Qué se está haciendo
 
-**K2.1 — Crimen, testigos y economía**, en 4 subtareas:
-K2.1a dinero + HUD (hecha) → K2.1b testigos → K2.1c precios dinámicos →
-K2.1d integración visible.
+**K2.1 — Crimen, testigos y economía**: K2.1a dinero + HUD (hecha) →
+**K2.1b testigos (hecha)** → K2.1c precios dinámicos → K2.1d integración.
 
-## Qué cambió en K2.1a
+## Qué cambió en K2.1b
 
-- `GameState` es la única fuente de dinero: redondeo a céntimos y señal
-  `money_changed`. `spend()`/`earn()` rechazan importes inválidos o sin saldo.
-- Tienda, multa y arresto usan esa vía; una compra sin saldo no entrega el
-  artículo ni rebaja el stock.
-- HUD: panel arriba-centro (bajo los avisos) con **Dinero** siempre y
-  **Buscado: ★★★** cuando hay delito. No tapa salud ni moodles.
-- 33 tests nuevos y runner añadido a `verify.ps1`.
+- Un delito ya no alerta siempre: `CrimeManager.commit_crime()` busca NPCs del
+  grupo `npc` en la misma planta, dentro de 320 px y con línea de visión real
+  contra `EdgeGrid`.
+- Sin testigos: aviso «Nadie te ha visto.» y la búsqueda no sube. Con testigo:
+  sube la búsqueda y se avisa cuántos vieron el delito.
+- El robo de tienda usa esta vía; el propio jugador no cuenta como testigo.
+- `VisionComponent.line_of_sight()` es estático y reutilizable; el mundo instala
+  el proveedor de LoS con las celdas de cada planta.
+- 20 tests nuevos (53 en total).
 
 ## Evidencia de esta ejecución
 
-- `phaseK2_1_test_runner`: **33 passed, 0 failed**.
-- `phase11` 9/0, `phase12` 11/0, `phaseK1_5` 44/0.
-- `tools/verify.ps1`: **VERIFY: ALL PASS** (28 runners + smoke).
-- Mutación de `spend()`: **30/3** con los 3 FAIL esperados.
-- Sonda en la escena principal: HUD 50.00 → 12.50 + ★★★; compra de pan
-  12.50 → 11.70 y stock 6 → 5. Capturas: `economy_hud_default.png`,
-  `economy_hud_status.png`, `economy_shop_after_buy.png` (`user://`).
+- `phaseK2_1_test_runner`: **53 passed, 0 failed**.
+- Mutación (denunciar siempre): **40/13** con los FAIL esperados.
+- Sonda en escena principal: testigo cerca → `wanted=1`, HUD `Buscado: ★`;
+  testigo lejos → `wanted=0`, HUD sin búsqueda. Avisos «Un testigo te ha visto
+  (1).» / «Nadie te ha visto.».
+- Capturas: `witness_reported.png`, `witness_unseen.png` (`user://`).
 
 ## Cómo verlo
 
-1. Abrir el proyecto y F5 (Nueva partida).
-2. Arriba-centro se ve `Dinero: 50.00`.
-3. Acercarse a la tienda, comprar o vender: el saldo del HUD y el de la tienda
-   cambian a la vez.
-4. Provocar un delito (p. ej. «Robar» en la tienda): aparece `Buscado: ★`.
+1. F5 (Nueva partida).
+2. Acercarse a la tienda y pulsar «Robar» cuando un NPC esté cerca: aparece
+   `Buscado: ★`.
+3. Repetir cuando no haya nadie cerca: «Nadie te ha visto.» y sin estrella.
 
 ## Siguiente
 
-K2.1b — testigos: el delito solo sube la búsqueda si un NPC lo ve (distancia +
-línea de visión); sin testigos queda sin denunciar. Sin gate de usuario todavía;
-seguiré con esta subtarea salvo indicación contraria.
+K2.1c — precios dinámicos: el precio sube al agotarse el stock y baja al
+reponerse, visible en la tienda. Sin gate de usuario todavía.
 
-## Pendiente / no verificado
+## Límites conocidos
 
-- HUD y tienda comprobados por sonda/teletransporte, no caminando.
-- Persecución y arresto reales en juego (solo tests headless).
+- Solo el robo usa testigos; las zonas restringidas siguen como alarma directa.
+- Sin cono de orientación del NPC (distancia + línea de visión).
+- Probado con teletransporte en sonda, no caminando.
