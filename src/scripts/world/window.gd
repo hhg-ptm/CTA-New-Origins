@@ -93,6 +93,21 @@ func set_edge_collision_mode(enabled: bool) -> void:
 		_blocker_shape.set_deferred("disabled", enabled or is_open or not _floor_is_active)
 
 
+## Igual que la puerta: la ventana es un sprite de altura completa y debe
+## fundirse con el muro delantero del cutaway interior, no quedar opaca.
+func set_cutaway_fade(alpha: float) -> void:
+	if _sprite != null:
+		_sprite.self_modulate.a = clampf(alpha, 0.0, 1.0)
+
+
+## El sprite mide 96 px y el zócalo del edificio cortado ~52 px: la ventana
+## sobresaldría y parecería flotar. Se oculta durante la oclusión; la pieza de
+## muro ya dibuja el hueco de la ventana.
+func set_occlusion_cut(active: bool) -> void:
+	if _sprite != null:
+		_sprite.visible = not active
+
+
 func _apply_state() -> void:
 	if _sprite != null:
 		_sprite.frame = 3 if is_open else 2

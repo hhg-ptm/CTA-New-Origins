@@ -77,6 +77,15 @@ func set_occlusion_cut(active: bool) -> void:
 		_sprite.visible = not active
 
 
+## Acompaña el fundido de los muros delanteros del cutaway interior: el sprite
+## de la puerta usa la misma mezcla que el muro de la celda, así no queda opaca
+## sobre una pared casi transparente. `self_modulate` no pisa el frame ni el
+## tinte de otros estados.
+func set_cutaway_fade(alpha: float) -> void:
+	if _sprite != null:
+		_sprite.self_modulate.a = clampf(alpha, 0.0, 1.0)
+
+
 func _apply_visual_and_physics() -> void:
 	if _sprite != null:
 		_sprite.frame = 1 if is_open else 0

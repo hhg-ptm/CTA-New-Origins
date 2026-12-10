@@ -2,27 +2,28 @@
 
 ## Tarea actual
 
-**K1.5-D13 — Cutaway con plano horizontal real** — implementado el 2026-12-09,
-pendiente de validación visual del usuario. Matiza D12 (que quedó «casi
-conseguido»): al quedar detrás de una casa o del bar se ocultan el **tejado** y
-las **plantas superiores** del edificio oclusor, y los muros se cortan con un
-**plano horizontal real** (se conserva el 25 % inferior de la textura,
-`WALL_CUT_KEEP_FRACTION = 0.25`), no con una línea de pantalla. Así las cuatro
-caras conservan su zócalo y la casa se lee como habitación en corte; antes las
-paredes del fondo desaparecían enteras. Las **puertas** ocultan su sprite
-mientras dura el corte (su sprite de altura completa flotaba sobre el zócalo);
-las ventanas se mantienen porque caben en él. Las piezas de arista usan un
-material propio en modo altura (UV) y el `TileMapLayer` legacy conserva el corte
-por línea de pantalla (tecla 7 intacta); ambos comparten shader y parámetros.
+**K1.5-D14 — Puertas y ventanas sin flotar en el cutaway** — implementado el
+2026-12-10, pendiente de revalidación visual. D13 se validó con 1 sí, 2 sí,
+3 no, 4 sí, 5 sí: el corte por altura (casa cerrada, jugador visible, lateral,
+bar, fluidez) funciona, pero la pregunta 3 falló. La medición de píxeles
+localizó dos causas reales: (1) el **hueco de la puerta en la oclusión exterior
+ya estaba bien** (48 px de hueco sobre 48 px de zócalo), pero la **ventana** no
+cabe en el zócalo (sprite de 96 px) y flotaba; (2) dentro de la casa el muro
+delantero se funde a 14 % y la **puerta y las ventanas**, al ser sprites
+aparte, seguían opacas y parecían flotar. D14 hace que `DoorInteractable` y
+`WindowInteractable` acompañen el fundido interior (`set_cutaway_fade`, misma
+curva que el shader) y oculta la ventana durante la oclusión exterior, como la
+puerta. `FloorLevel` usa la base real de la pieza de muro (N/W a media celda,
+S/E en la celda vecina) y restaura la opacidad al salir o cambiar de planta.
 
-Evidencia: V3-R12 ampliado (**137/0** en K1.4), K1.5 **44/0**,
-`tools/verify.ps1` **ALL PASS**, 0 `SCRIPT ERROR` en 27 runners. Sonda: detrás
-norte/oeste `slice=true`, `height_mode=true`, `keep=0.25`, tejado `0.0`, planta
-alta oculta; delante/noreste/dentro sin corte. FPS 57–58. Informe:
-`reports/K1.5-D13-cutaway/REPORT.md`.
+Evidencia: V3-R13 (**141/0** en K1.4, antes 137), K1.5 **44/0**,
+`tools/verify.ps1` **ALL PASS** (27 runners + smoke). Mutación de los dos
+arreglos: **139/2** con los dos FAIL nuevos. Sonda regenerada: sin ventana
+flotante detrás, puerta/ventanas translúcidas dentro, sin regresiones en bar ni
+fachada. Informe: `reports/K1.5-D14-cutaway-puertas/REPORT.md`.
 
-No verificado: input físico real, sensación de lag caminando y puertas de otros
-edificios pegadas al muro. Si la validación pide más matices, se abre D14.
+No verificado: input físico real, fluidez caminando y `wall_side = AUTO` fuera
+del mundo de prueba. Si la validación pide más matices, se abre D15.
 
 ---
 
@@ -148,9 +149,11 @@ edificios pegadas al muro. Si la validación pide más matices, se abre D14.
 ## DECISIONES Y RIESGOS CLAVE
 
 1. **No borrar legacy K1.3d** hasta aprobación explícita V3 (puerta visual). Interruptor `KEY_7` queda.
-2. **Occlusion cutaway (K1.4-V3-R12) IMPLEMENTADO, pendiente de validación** —
-   D13 usa un plano horizontal real (25 % inferior del muro) y oculta las
-   puertas durante el corte. D12 queda como antecedente («casi conseguido»).
+2. **Occlusion cutaway (K1.4-V3-R13) IMPLEMENTADO, pendiente de validación** —
+   D13 corta con un plano horizontal real (25 % inferior) y D14 corrige los
+   sprites: puertas/ventanas acompañan el fundido interior y la ventana se
+   oculta en el corte exterior (no cabe en el zócalo). D12 queda como
+   antecedente («casi conseguido»).
 3. **CharacterViewport pool** con LOD real: NPC lejos (>680 px) usan sprites
    8-dir pre-renderizados y devuelven el viewport; cerca (<560 px) vuelven al
    render 3D en vivo. `SPRITE_SCALE=0.85` (~102 px) con pies anclados.
@@ -162,11 +165,11 @@ edificios pegadas al muro. Si la validación pide más matices, se abre D14.
 
 ## PRÓXIMA ACCIÓN REQUERIDA
 
-**Validación visual K1.5-D13** (ver `reports/LATEST.md`): responder 5 preguntas
-sí/no sobre el cutaway con plano horizontal real (casa cerrada por cuatro
-paredes bajas, jugador visible, puerta sin flotar, laterales y bar, fluidez).
+**Revalidación visual K1.5-D14** (ver `reports/LATEST.md`): responder 5
+preguntas sí/no sobre puertas/ventanas en el cutaway (hueco en el zócalo,
+ventana sin flotar, fundido interior, restauración al salir, fluidez).
 Si las cinco son «sí», el cutaway queda cerrado y el siguiente bloque es el
 **diseño definitivo de personajes** (aplazado) o **K2.1**, según elija el
-usuario. Si pide más matices, se abre D14 sin tocar nada más.
+usuario. Si pide más matices, se abre D15 sin tocar nada más.
 
 La limpieza legacy K1.3d sigue condicionada a aprobación explícita de V3.

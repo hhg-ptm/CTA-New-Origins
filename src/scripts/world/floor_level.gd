@@ -10,6 +10,9 @@ const FLOOR_HEIGHT_PX: float = IsoConfig.LEVEL_HEIGHT_PX
 ## oclusor. 0.25 ≈ 1 m de zócalo: deja ver el suelo, los muebles y al jugador,
 ## pero el edificio sigue cerrado por las cuatro caras.
 const WALL_CUT_KEEP_FRACTION: float = 0.25
+## Alfa mínimo del muro delantero en el cutaway interior. Debe coincidir con el
+## uniform `near_alpha` de `wall_cutaway.gdshader` (0.14).
+const CUTAWAY_NEAR_ALPHA: float = 0.14
 
 @export var floor_index: int = 0
 
@@ -277,7 +280,20 @@ func is_cutaway_enabled() -> bool:
 
 
 func _sync_cutaway() -> void:
-	_set_wall_shader_param("cutaway_enabled", _is_active_floor and _cutaway_enabled)
+	var active: bool = _is_active_floor and _cutaway_enabled
+	_set_wall_shader_param("cutaway_enabled", active)
+	# Al apagarse (salir de la casa o cambiar de planta) los sprites recuperan
+	# su opacidad aunque esta planta deje de recibir `update_player_cutaway`.
+	if not active:
+		_reset_interactable_cutaway()
+
+
+func _reset_interactable_cutaway() -> void:
+	if y_sort_root == null:
+		return
+	for child: Node in y_sort_root.get_children():
+		if child.has_method("set_cutaway_fade"):
+			child.call("set_cutaway_fade", 1.0)
 
 
 ## Oculta el contenido de una planta concreta (suelo, paredes, muebles).
@@ -304,6 +320,48 @@ func set_edge_collision_mode(enabled: bool) -> void:
 func update_player_cutaway(player_world_pos: Vector2, cutaway_radius: float = 280.0) -> void:
 	_set_wall_shader_param("player_world_pos", player_world_pos)
 	_set_wall_shader_param("cutaway_radius", cutaway_radius)
+	_apply_interactable_cutaway_alpha(player_world_pos, cutaway_radius)
+
+
+## Puertas y ventanas son sprites independientes del muro. Para que no queden
+## opacas cuando el cutaway interior funde su pared, se les aplica la misma
+## curva que al shader: cerca del jugador y por delante, alfa `near_alpha`;
+## fuera del radio o detrás, opacas.
+func _apply_interactable_cutaway_alpha(player_world_pos: Vector2, cutaway_radius: float) -> void:
+	if y_sort_root == null:
+		return
+	var active: bool = _is_active_floor and _cutaway_enabled
+	for child: Node in y_sort_root.get_children():
+		if not child.has_method("set_cutaway_fade"):
+			continue
+		var alpha: float = 1.0
+		var node2d: Node2D = child as Node2D
+		if active and node2d != null:
+			# Se usa la base de la pieza de muro, no el centro de la celda: así
+			# el sprite se funde exactamente igual que la pared que tiene detrás.
+			var pos: Vector2 = _wall_piece_base_for(node2d)
+			var dy: float = pos.y - player_world_pos.y
+			# Mismo umbral que las piezas de arista: solo lo que queda delante.
+			if dy > -20.0:
+				var dist: float = Vector2((pos.x - player_world_pos.x) * 0.78, dy).length()
+				if dist < cutaway_radius:
+					alpha = lerpf(CUTAWAY_NEAR_ALPHA, 1.0, smoothstep(48.0, cutaway_radius, dist))
+		child.call("set_cutaway_fade", alpha)
+
+
+## Base de la pieza de arista que dibuja el muro de un interactable. Las caras
+## N/W se anclan a media celda respecto al centro; las S/E, a la celda vecina.
+func _wall_piece_base_for(node: Node2D) -> Vector2:
+	var offset: Vector2 = Vector2(IsoConfig.HALF_W * 0.5, -IsoConfig.HALF_H * 0.5)
+	if node is Interactable:
+		match (node as Interactable).wall_side:
+			Interactable.WallSide.SOUTH:
+				offset = Vector2(-IsoConfig.HALF_W * 0.5, IsoConfig.HALF_H * 0.5)
+			Interactable.WallSide.EAST:
+				offset = Vector2(IsoConfig.HALF_W * 0.5, IsoConfig.HALF_H * 0.5)
+			Interactable.WallSide.WEST:
+				offset = Vector2(-IsoConfig.HALF_W * 0.5, -IsoConfig.HALF_H * 0.5)
+	return node.global_position + offset
 
 
 ## Cutaway estilo Project Zomboid cuando el jugador queda detrás del edificio:

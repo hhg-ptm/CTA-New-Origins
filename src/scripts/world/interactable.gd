@@ -85,3 +85,10 @@ func set_floor_active(_active: bool) -> void:
 ## completa y sobresaldrían del zócalo, así que se ocultan durante el corte.
 func set_occlusion_cut(_active: bool) -> void:
 	pass
+
+
+## El recorte interior funde los muros delanteros de la vivienda. Puertas y
+## ventanas son sprites de altura completa que se dibujan por delante del muro
+## recortado; si no acompañan ese fundido quedan opacas y parecen flotar.
+func set_cutaway_fade(_alpha: float) -> void:
+	pass

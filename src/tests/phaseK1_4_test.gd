@@ -712,6 +712,19 @@ func _test_world_integration() -> void:
 		house_door != null and not house_door.get_node("Sprite2D").visible,
 		"La puerta del edificio cortado se oculta (no flota sobre el zócalo)"
 	)
+	# La ventana también mide 96 px y no cabe en el zócalo cortado: debe ocultarse.
+	var house_window: WindowInteractable = null
+	for child: Node in floor_zero.y_sort_root.get_children():
+		if child is WindowInteractable:
+			var win_cell: Vector2i = floor_zero.ground_layer.local_to_map(
+				floor_zero.ground_layer.to_local(child.global_position)
+			)
+			if win_cell == Vector2i(5, -1):
+				house_window = child
+	_check(
+		house_window != null and not house_window.get_node("Sprite2D").visible,
+		"La ventana del edificio cortado se oculta (su sprite no cabe en el zócalo)"
+	)
 	_check(roof.modulate.a > 0.95, "El tejado conserva su modulate; la ocultación es del shader")
 	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == false, "Detrás de la casa NO se abre el recorte interior")
 	# El lateral oeste también debe cortar los muros.
@@ -763,6 +776,10 @@ func _test_world_integration() -> void:
 		house_door != null and house_door.get_node("Sprite2D").visible,
 		"La puerta vuelve a verse al salir del corte"
 	)
+	_check(
+		house_window != null and house_window.get_node("Sprite2D").visible,
+		"La ventana vuelve a verse al salir del corte"
+	)
 	# Desde el este el jugador está por delante del edificio, no detrás.
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(7, -3)))
 	player.velocity = Vector2.ZERO
@@ -807,11 +824,25 @@ func _test_world_integration() -> void:
 		"Dentro de la casa el cutaway de fuera está apagado"
 	)
 	_check(cutaway_mat.get_shader_parameter("cutaway_enabled") == true, "Dentro de la casa sigue activo el recorte interior")
+	# V3-R13 (K1.5-D14): dentro de la casa el muro delantero se funde; la puerta
+	# y la ventana son sprites aparte y deben acompañar ese fundido. Si no, la
+	# puerta queda opaca sobre una pared casi transparente y parece flotar.
+	var house_door_sprite: Sprite2D = null
+	if house_door != null:
+		house_door_sprite = house_door.get_node_or_null("Sprite2D") as Sprite2D
+	_check(
+		house_door_sprite != null and house_door_sprite.self_modulate.a < 0.7,
+		"Dentro de la casa la puerta se funde con el muro delantero (no flota opaca)"
+	)
 	player.global_position = floor_zero.ground_layer.to_global(floor_zero.ground_layer.map_to_local(Vector2i(0, 0)))
 	player.velocity = Vector2.ZERO
 	for _frame in range(3):
 		await get_tree().physics_frame
 	await get_tree().create_timer(0.3).timeout
+	_check(
+		house_door_sprite != null and house_door_sprite.self_modulate.a > 0.99,
+		"Al salir de la casa la puerta recupera su opacidad"
+	)
 
 	world.call("set_edge_walls_enabled", true)
 	await get_tree().process_frame
